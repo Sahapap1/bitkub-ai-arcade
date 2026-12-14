@@ -1,0 +1,52 @@
+@import 'tailwindcss';
+
+@theme {
+  --font-pixel: 'Silkscreen', 'Tahoma', 'Leelawadee UI', sans-serif;
+  --font-sans: 'Leelawadee UI', 'Noto Sans Thai', 'Tahoma', system-ui, sans-serif;
+  --color-ink: #0b0a14;
+  --color-panel: #17142a;
+  --color-panel-2: #221d3b;
+  --color-line: #3b3463;
+  --color-gold: #fbbf24;
+  --color-token: #22d3ee;
+}
+
+html, body, #root { height: 100%; margin: 0; background: var(--color-ink); color: #ece8ff; overflow: hidden; }
+body { font-family: var(--font-sans); -webkit-tap-highlight-color: transparent; user-select: none; }
+canvas, .pixelated { image-rendering: pixelated; image-rendering: crisp-edges; }
+
+/* Chunky pixel panels and buttons */
+.px-panel {
+  background: var(--color-panel);
+  border: 3px solid var(--color-line);
+  box-shadow: inset 0 0 0 2px #0006, 0 4px 0 #0008;
+}
+.px-btn {
+  font-family: var(--font-pixel);
+  border: 3px solid #0008;
+  box-shadow: inset -3px -3px 0 #0004, inset 3px 3px 0 #fff3, 0 3px 0 #000a;
+  transition: transform 80ms, filter 80ms;
+}
+.px-btn:not(:disabled):hover { filter: brightness(1.12); }
+.px-btn:not(:disabled):active { transform: translateY(2px); box-shadow: inset 3px 3px 0 #0004, 0 1px 0 #000a; }
+.px-btn:disabled { filter: grayscale(0.8) brightness(0.6); cursor: not-allowed; }
+
+.scroll-thin { scrollbar-width: thin; scrollbar-color: #3b3463 transparent; }
+
+@keyframes pop-in { 0% { transform: scale(0.6); opacity: 0; } 70% { transform: scale(1.08); } 100% { transform: scale(1); opacity: 1; } }
+@keyframes float-up { 0% { transform: translateY(8px); opacity: 0; } 20% { opacity: 1; } 100% { transform: translateY(-24px); opacity: 0; } }
+@keyframes shake { 0%,100% { transform: translateX(0); } 25% { transform: translateX(-6px) rotate(-3deg); } 75% { transform: translateX(6px) rotate(3deg); } }
+@keyframes glow { 0%,100% { filter: drop-shadow(0 0 2px var(--glow)); } 50% { filter: drop-shadow(0 0 10px var(--glow)); } }
+@keyframes bob { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
+@keyframes spin-slow { to { transform: rotate(360deg); } }
+.animate-pop { animation: pop-in 320ms ease-out both; }
+.animate-float-up { animation: float-up 1.2s ease-out forwards; }
+.animate-shake { animation: shake 260ms ease-in-out 3; }
+.animate-glow { animation: glow 1.4s ease-in-out infinite; }
+.animate-bob { animation: bob 1.6s ease-in-out infinite; }
+
+/* Landscape only (UI doc 1.1) */
+.rotate-overlay { display: none; }
+@media (orientation: portrait) and (max-width: 900px) {
+  .rotate-overlay { display: flex; }
+}
