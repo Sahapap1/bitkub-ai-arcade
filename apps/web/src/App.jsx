@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { stageInfo } from '@pwd/game-rules';
 import { usePlayer } from './state/PlayerContext.jsx';
 import PhaserView from './game/PhaserView.jsx';
 import MenuBackgroundScene from './game/scenes/MenuBackgroundScene.js';
@@ -6,14 +7,13 @@ import { Toast, RotateOverlay } from './components/ui.jsx';
 import TitleScreen from './features/auth/TitleScreen.jsx';
 import Lobby from './features/lobby/Lobby.jsx';
 import HeroesPage from './features/heroes/HeroesPage.jsx';
-import DungeonPage from './features/dungeon/DungeonPage.jsx';
-import RunPage from './features/dungeon/RunPage.jsx';
-import BlacksmithPage from './features/blacksmith/BlacksmithPage.jsx';
-import ShopPage from './features/shop/ShopPage.jsx';
+import AdventurePage from './features/adventure/AdventurePage.jsx';
+import RunPage from './features/adventure/RunPage.jsx';
+import EquipmentPage from './features/equipment/EquipmentPage.jsx';
+import SummonPage from './features/summon/SummonPage.jsx';
 import MarketPage from './features/market/MarketPage.jsx';
-import { waveInfo } from '@pwd/game-rules';
 
-const PAGES = { lobby: Lobby, heroes: HeroesPage, dungeon: DungeonPage, run: RunPage, blacksmith: BlacksmithPage, shop: ShopPage, market: MarketPage };
+const PAGES = { lobby: Lobby, heroes: HeroesPage, adventure: AdventurePage, run: RunPage, equipment: EquipmentPage, summon: SummonPage, market: MarketPage };
 
 export default function App() {
   const { player, booting, toast, refresh } = usePlayer();
@@ -21,18 +21,18 @@ export default function App() {
   const [pageArg, setPageArg] = useState(null);
   const go = (p, arg = null) => { setPage(p); setPageArg(arg); };
 
-  // Keep idle-run progress fresh while the game is open (GDD 5.5).
+  // Keep run progress fresh while the game is open; being seen also resets the 8 h offline cap.
   useEffect(() => {
     if (!player?.run || page === 'run') return undefined;
     const id = setInterval(refresh, 20_000);
     return () => clearInterval(id);
   }, [player?.run, page, refresh]);
 
-  // The lobby background shows the map of the player's furthest checkpoint (UI doc 1.2).
+  // Menu background = the Area the player has reached (GDD 6.2: visual only).
   const bg = useMemo(() => {
-    const info = waveInfo(player?.latestCheckpoint ?? 1);
-    return { mapIndex: info.mapIndex, nightmare: info.nightmare, quality: player?.settings?.graphics ?? 'high' };
-  }, [player?.latestCheckpoint, player?.settings?.graphics]);
+    const stage = Math.min(player?.maxStage ?? 1, (player?.highestStage ?? 0) + 1);
+    return { mapIndex: stageInfo(stage).areaIndex, quality: player?.settings?.graphics ?? 'high' };
+  }, [player?.highestStage, player?.maxStage, player?.settings?.graphics]);
 
   const Page = PAGES[page] ?? Lobby;
   return (

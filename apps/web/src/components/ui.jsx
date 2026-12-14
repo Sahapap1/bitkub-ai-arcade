@@ -33,14 +33,8 @@ export function RarityTag({ rarity, className = '' }) {
   return <span className={`font-pixel text-[10px] px-1.5 py-0.5 border-2 ${className}`} style={{ color: RARITY_COLOR[rarity], borderColor: RARITY_COLOR[rarity] }}>{RARITY_LABEL[rarity]}</span>;
 }
 
-export function KindTag({ nft }) {
-  return nft
-    ? <span className="font-pixel text-[10px] px-1.5 py-0.5 bg-cyan-500 text-cyan-950">NFT</span>
-    : <span className="font-pixel text-[10px] px-1.5 py-0.5 bg-slate-500 text-slate-950">FREE</span>;
-}
-
 /** Square hero portrait with a rarity frame. */
-export function HeroPortrait({ heroId, size = 64, silhouette = false, plus = 0, level, isNew, locked, dim, selected, onClick, children }) {
+export function HeroPortrait({ heroId, size = 64, silhouette = false, star = 1, level, isNew, locked, dim, selected, onClick, children }) {
   const def = getHeroDef(heroId);
   const color = silhouette ? '#3b3463' : RARITY_COLOR[def.rarity];
   return (
@@ -51,12 +45,21 @@ export function HeroPortrait({ heroId, size = 64, silhouette = false, plus = 0, 
       style={{ width: size, height: size, borderColor: color, boxShadow: `inset 0 0 ${size / 4}px ${color}55` }}
     >
       <img src={heroImage(heroId, silhouette)} alt={silhouette ? '???' : def.name} className="pixelated w-full h-full" draggable={false} />
-      {!silhouette && plus > 0 && <span className="absolute top-0 right-0.5 font-pixel text-[10px] text-amber-300 drop-shadow-[1px_1px_0_#000]">+{plus}</span>}
+      {!silhouette && star > 1 && <span className="absolute top-0 right-0.5 font-pixel text-[9px] text-amber-300 drop-shadow-[1px_1px_0_#000]">{star}★</span>}
       {!silhouette && level !== undefined && <span className="absolute bottom-0 left-0.5 font-pixel text-[9px] text-white drop-shadow-[1px_1px_0_#000]">Lv{level}</span>}
       {isNew && <span className="absolute -top-2 -left-2 font-pixel text-[8px] bg-rose-500 text-white px-1 animate-pulse">NEW</span>}
       {locked && <span className="absolute inset-0 flex items-center justify-center bg-black/50"><PixelIcon name="sword" size={18} /></span>}
       {children}
     </button>
+  );
+}
+
+/** ★★☆ display: filled up to star, empty up to max. */
+export function Stars({ star, max, className = '' }) {
+  return (
+    <span className={`font-pixel tracking-tight ${className}`} title={`${star}/${max} ★`}>
+      <span className="text-amber-300">{'★'.repeat(star)}</span><span className="text-slate-600">{'★'.repeat(Math.max(0, max - star))}</span>
+    </span>
   );
 }
 
@@ -108,7 +111,6 @@ export function PageHeader({ title, color, onBack, player, children }) {
       {player && (
         <div className="flex items-center gap-4 text-sm">
           <Currency icon="gold" value={player.gold} className="text-amber-300" />
-          <Currency icon="token" value={player.token} digits={2} className="text-cyan-300" />
         </div>
       )}
     </div>

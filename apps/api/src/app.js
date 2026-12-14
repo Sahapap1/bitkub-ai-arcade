@@ -6,7 +6,8 @@ import { errorHandler, notFound } from './middleware/index.js';
 import authRoutes from './modules/auth/routes.js';
 import playerRoutes from './modules/player/routes.js';
 import summonRoutes from './modules/summon/routes.js';
-import blacksmithRoutes from './modules/blacksmith/routes.js';
+import heroRoutes from './modules/heroes/routes.js';
+import equipmentRoutes from './modules/equipment/routes.js';
 import runRoutes from './modules/runs/routes.js';
 import leaderboardRoutes from './modules/leaderboard/routes.js';
 
@@ -19,7 +20,8 @@ export function createApp() {
   app.use('/auth', authRoutes);
   app.use('/player', playerRoutes);
   app.use('/summon', summonRoutes);
-  app.use('/blacksmith', blacksmithRoutes);
+  app.use('/heroes', heroRoutes);
+  app.use('/equipment', equipmentRoutes);
   app.use('/runs', runRoutes);
   app.use('/leaderboard', leaderboardRoutes);
 

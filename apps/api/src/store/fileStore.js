@@ -27,7 +27,7 @@ export function createFileStore() {
       await mkdir(DIR, { recursive: true });
       const names = (await readdir(DIR)).filter((n) => n.endsWith('.json'));
       const rows = await Promise.all(names.map(async (n) => JSON.parse(await readFile(path.join(DIR, n), 'utf8'))));
-      return rows.map((p) => ({ name: p.name, bestWave: p.bestWave })).sort((a, b) => b.bestWave - a.bestWave).slice(0, limit);
+      return rows.map((p) => ({ name: p.name, highestStage: p.highestStage ?? 0 })).sort((a, b) => b.highestStage - a.highestStage).slice(0, limit);
     },
   };
 }

@@ -1,6 +1,6 @@
 // Procedural pixel art. Every hero and monster is drawn pixel by pixel on a tiny canvas
 // with an automatic dark outline, then used both as a Phaser texture and as a React <img>.
-import { getHeroDef, CLASS_INFO, ELEMENT_COLOR } from '@pwd/game-rules';
+import { getHeroDef } from '@pwd/game-rules';
 
 export const OUTLINE = 0x14101e;
 export const HERO_SIZE = 20;
@@ -76,7 +76,7 @@ function drawHero(heroId, { silhouette = false } = {}) {
   const def = getHeroDef(heroId);
   const cls = def.class;
   const { body, accent, hair } = def.palette;
-  const glow = ELEMENT_COLOR[def.element];
+  const glow = shade(accent, 1.25); // no elements in the GDD (5.5): the orb uses the hero accent colour
   const c = makeCanvas(HERO_SIZE, HERO_SIZE);
   const bodyD = shade(body, 0.65);
   const legs = shade(body, 0.45);
@@ -213,4 +213,3 @@ export function ensureTexture(scene, key, canvasFn) {
   return key;
 }
 
-export const classRow = (heroId) => CLASS_INFO[getHeroDef(heroId).class].row;

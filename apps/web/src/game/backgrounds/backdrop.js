@@ -1,7 +1,7 @@
-// Procedural parallax backdrop per map (UI doc 1.2 / GDD 9.4).
+// Procedural parallax backdrop per Area (GDD 6.2: visual only, no combat effect).
 // Layers are drawn once into canvases that tile horizontally, then scrolled as TileSprites.
 import Phaser from 'phaser';
-import { MAPS } from '@pwd/game-rules';
+import { AREAS as MAPS } from '@pwd/game-rules';
 import { createRng } from '@pwd/shared/utils';
 import { shade, hex } from '../sprites/pixelArt.js';
 

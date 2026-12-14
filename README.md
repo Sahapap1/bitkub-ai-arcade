@@ -1,67 +1,66 @@
-# Pixel Wave Dungeon
+# Pixel Wave Dungeon — Idle Team RPG (prototype)
 
-Idle pixel auto-battler. Endless waves, hero collecting, gacha and a blacksmith. The design comes from
-`../card-battler-game-design.md` (GDD v1.0) and `../UI_Lobby_.md` (UI v1.5).
+Built from [`../idle-team-rpg-game-design.md`](../idle-team-rpg-game-design.md).
+Stack: npm workspaces · React 19 + Vite + Tailwind v4 · Phaser 3 · Express 5 · Prisma (MySQL, optional).
 
-**Stack:** React + Vite + Tailwind · Phaser 3 · Node + Express · Zod · MySQL + Prisma (optional) · npm workspaces · JavaScript (ES Modules)
+```
+packages/shared      constants (PROTOTYPE values live here), validation, utils (seeded RNG)
+packages/game-rules  pure, deterministic rules: data/ (heroes, areas, equipment), systems/, engine/ (combat, run)
+apps/api             Express API, server-authoritative (lazy run simulation from a server seed)
+apps/web             React screens + Phaser battle view that replays the same battles
+database/prisma      MySQL schema (used when DATABASE_URL is set; otherwise data/players.json)
+```
 
-## Run it
+## Run
 
-```bash
+```
 npm install
-cp .env.example .env      # optional
-npm run dev:api           # http://localhost:4100
-npm run dev:web           # http://localhost:5180
-npm test                  # game-rules tests
-npm run balance           # simulate runs against the GDD 5.6 targets
+npm run dev:api      # http://localhost:4100
+npm run dev:web      # http://localhost:5180
+npm test             # game-rules tests
+node packages/game-rules/test/balance.js   # balance / wall report
 ```
 
-By default, player data is stored as JSON files in `apps/api/data/`.
-To use MySQL instead:
+## What follows the GDD (confirmed decisions)
 
-1. Set `DATABASE_URL="mysql://USER:PASS@localhost:3306/pixel_wave_dungeon"` in `.env`.
-2. Run `npm run db:generate`.
-3. Run `npm run db:push`.
+- Rarities Common / Uncommon / Epic / Legendary; max ★ 1 / 2 / 3 / 5 via duplicates; passives 1 / 1–2 / 2 / 3.
+- Stats HP, ATK, DEF, MATK, MDEF, Attack Speed. No crit, no elements. Physical (ATK vs DEF) and magic (MATK vs MDEF).
+- One active skill on a cooldown (no energy). Real-time auto battle, speed 1x / 2x / 3x, random targets.
+- KO with no revive, full HP after every battle. Waves follow immediately; HP and cooldowns carry over between waves.
+- Victory → rewards and auto-advance. Defeat → no rewards, retry the same stage from wave 1.
+- Stop takes effect after the current Stage. Offline progress is capped at 8 hours.
+- Linear stages in Areas (visual + monster pool only). The next Area opens after the final stage and Area Boss.
+  Bosses come with minions in the last wave and return later, scaled, with a stronger skill.
+- Monster level = stage. Rewards are EXP / Gold / Equipment only. EXP is equal for all deployed heroes and is lost at the level cap.
+- 6 equipment slots, 4 rarities; the weapon type sets ATK or MATK; armor = HP.
+  Affixes are weighted, have no duplicate type per item, roll low more often and stack additively.
+- Area item pools. Multiple drop rolls with a boss bonus. Legendary 6-piece sets: full-set bonus only, fixed + random affixes, separate roll.
+- Unlimited inventory with sort, filter, lock and bulk salvage. One owner per item, free equip, no loadouts, no comparison.
+- Team 3 → 12 slots on a 2×6 grid (position is presentation only).
 
-## Structure
+## PROTOTYPE placeholders (not decided by the GDD)
 
-```
-apps/web        React UI (Lobby, Heroes, Dungeon, Blacksmith, Shop, Market) + Phaser
-  src/game      pixelArt.js (procedural sprites), backdrop.js (parallax for 5 maps + Nightmare),
-                WaveRunScene (battle replay), MenuBackgroundScene
-apps/api        Express: guest auth (JWT), player, summon, blacksmith, runs, leaderboard
-packages/game-rules   pure, deterministic rules shared by client and server
-  data/         heroes (23 heroes, 6 rarities, 6 classes), maps + monsters, items
-  engine/       combat.js (tick-based auto-battle), run.js (idle run, speed x1/x2/x4, 8h cap)
-  systems/      waves, stats, rewards, gacha, blacksmith, progression, player
-packages/shared       constants (all balance numbers), zod validation, RNG
-database/prisma       schema (Player + JSON state)
-```
+All in `packages/shared/constants/index.js` → `PROTOTYPE`. They are tuning stand-ins, not decisions.
 
-## How the idle Wave Run works
-
-- **The server owns the result.** `POST /runs` picks a random seed and snapshots the team's stats. From then
-  on, the run is a pure function of (seed, team, time), simulated lazily only as far as real time has reached.
-- **The browser replays the same simulation.** It re-runs each wave with the same engine and seed, so every
-  hit on screen is the real result (GDD 10: Battle Log + Seed). It resyncs with the server every 10–20 seconds.
-- **Time runs while you're away.** Closing the browser doesn't stop the run, which keeps going up to 8 hours.
-- **Losing still pays.** You get 100% of the rewards collected. Stop / Claim credits gold, token, stones,
-  items and EXP, and updates Best Wave, team slots and checkpoints.
-
-## Decisions made where the GDD is still open
-
-| Topic | Choice |
+| Topic | Placeholder |
 |---|---|
-| Idle time limit | 8 hours per run |
-| Map Boss revive | Yes, at 25% HP |
-| Front / back row | By class: Warrior, Tank and Assassin in front; Archer, Mage and Healer behind |
-| Stamina | 10 max, +1 every 20 minutes, 1 per run |
-| Summoned heroes | NFT heroes (stored off-chain for now; minting is Phase 3) |
-| Nightmare formula | Exactly as GDD 5.6 (×3 per cycle), so W251 is easier than W250. Revisit during balancing |
+| Team slot unlock (GDD 12.1, open question) | Stage-based: 3 slots at start, +1 at stage 10, 20 … 90 |
+| Level caps | C 20 · U 30 · E 45 · L 60 |
+| Star cost / bonus | ★n → ★n+1 costs n duplicates; +20% stats, +15% skill, +25% passive per ★ |
+| EXP curve | 40 × level^1.35 |
+| Stages | 20 per Area, 5 Areas (100 stages); waves 2 → 16; boss stages 10 and 20 |
+| Monster scaling | 0.8 × (1 + 0.16(L−1) + 0.0035(L−1)²) |
+| Rewards | 60 EXP / 15 Gold base × stage × area multipliers |
+| Drops | 2 rolls × 14% (+30% boss); set 0.8% (+5% boss); rarity weights per Area |
+| Main stats of Helmet / Gloves / Boots / Accessory | DEF / Attack Speed / MDEF / ATK+MATK |
+| Salvage reward | Gold (GDD defers the real reward) |
+| Summon | Gold only, 1 000 / 9 000 for 10; rates 60 / 30 / 8.5 / 1.5%; no pity |
+| Starting gold | 10 000 |
+| Wave timeout | 150 s per wave = defeat (a safety net against endless stalemates) |
 
-## Not built yet
+## Known design gaps to decide
 
-- **Market** (Gold top-up with crypto, NFT trading), **Wallet** and **smart contracts**: Phase 3. The Market
-  screen is a UI preview only; no payments of any kind are possible.
-- **Login with Email**, **Invite rewards**, **Leaderboard UI** (the API exists), **PvP/Raid**. Socket.IO is
-  not used yet because nothing needs real-time.
+- **Stall loop.** With auto-retry, a team that hits a wall earns nothing until the player changes something.
+  The GDD has no farming of earlier stages (auto-advance only).
+- **Speed applies offline too.** A 3x run also simulates at 3x while away (capped at 8 h of real time).
+- Deferred by the GDD and not built: enhancement, comparison, auto salvage, dungeons, guild, player level, Web3.

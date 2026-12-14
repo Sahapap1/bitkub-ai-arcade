@@ -9,7 +9,7 @@ import { reply } from '../player/routes.js';
 const router = Router();
 router.use(requireAuth);
 
-// Server-side randomness only (VRF on-chain is ❓ TBD in GDD 5.1).
+// Server-side randomness only.
 router.post('/', validate(summonSchema), asyncHandler((req, res) =>
   reply(res, (p) => summon(p, req.body, createRng(randomInt(2 ** 31)), Date.now()))));
 

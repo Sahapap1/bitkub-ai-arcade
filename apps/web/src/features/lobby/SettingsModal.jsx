@@ -20,7 +20,7 @@ export default function SettingsModal({ open, onClose }) {
           </div>
         </div>
         <div className="text-[11px] text-slate-500">Player ID: {player.id}</div>
-        <Button color="red" onClick={() => { if (confirm('ออกจากระบบ? บัญชี Guest จะกู้คืนไม่ได้ถ้าไม่มี Token เก็บไว้')) logout(); }}>Logout</Button>
+        <Button color="red" onClick={() => { if (confirm('ออกจากระบบ? บัญชี Guest จะกู้คืนไม่ได้')) logout(); }}>Logout</Button>
         <Button color="dark" onClick={onClose}>ปิด</Button>
       </div>
     </Modal>
