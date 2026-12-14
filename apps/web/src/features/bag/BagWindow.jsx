@@ -92,7 +92,7 @@ export default function BagWindow({ open }) {
               <div className="text-[11px] text-slate-500">มูลค่าเมื่อ Bag เต็ม: {ITEM_GOLD_VALUE[item.rarity]} Gold</div>
               <div className="flex gap-2 mt-auto">
                 <Button color="brick" size="sm" className="flex-1" onClick={() => open('blacksmith', { tab: 'item', uid: item.uid })}>ตีบวก →</Button>
-                <Button color="brick" size="sm" className="flex-1" onClick={() => open('blacksmith', { tab: 'equip', itemSlot: item.slot })}>ใส่ให้ฮีโร่ →</Button>
+                <Button color="blue" size="sm" className="flex-1" onClick={() => open('heroes', { uid: wearer?.uid, gear: true, itemSlot: item.slot })}>ใส่ให้ฮีโร่ →</Button>
               </div>
             </>
           ) : <p className="text-sm text-slate-500">เลือกไอเทม</p>}

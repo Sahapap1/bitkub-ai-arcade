@@ -1,5 +1,6 @@
 import { usePlayer } from './state/PlayerContext.jsx';
-import { Toast, RotateOverlay } from './components/ui.jsx';
+import { Toast } from './components/ui.jsx';
+import { DesktopOnly } from './features/game/Hud.jsx';
 import TitleScreen from './features/auth/TitleScreen.jsx';
 import GameScreen from './features/game/GameScreen.jsx';
 
@@ -16,7 +17,7 @@ export default function App() {
         <GameScreen />
       )}
       <Toast toast={toast} />
-      <RotateOverlay />
+      <DesktopOnly />
     </div>
   );
 }

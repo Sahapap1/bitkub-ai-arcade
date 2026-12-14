@@ -28,7 +28,9 @@ export const HERO_CATALOG = Object.freeze([
   // Uncommon
   hero('apprentice_cleric', 'Apprentice Cleric', 'uncommon', 'healer', { body: 0xf5f5f4, accent: 0xfacc15, hair: 0xfde68a }),
   hero('rogue_scout', 'Rogue Scout', 'uncommon', 'assassin', { body: 0x374151, accent: 0x10b981, hair: 0x111827 }),
-  hero('iron_squire', 'Iron Squire', 'uncommon', 'tank', { body: 0x6b7280, accent: 0xdc2626, hair: 0x78350f }),
+  hero('iron_squire', 'Village Guard', 'uncommon', 'tank', { body: 0x6b7280, accent: 0xdc2626, hair: 0x78350f }),
+  // Falcon Archer: new hand-drawn hero from main (e3905d5); uncommon archer as on main.
+  hero('forest_ranger', 'Falcon Archer', 'uncommon', 'archer', { body: 0x166534, accent: 0xa3e635, hair: 0x713f12 }),
   hero('ember_adept', 'Ember Adept', 'uncommon', 'mage', { body: 0xb91c1c, accent: 0xfb923c, hair: 0x1f2937 }),
   // Rare
   hero('ember_knight', 'Ember Knight', 'rare', 'warrior', { body: 0xdc2626, accent: 0xfbbf24, hair: 0x7f1d1d }),
@@ -37,7 +39,7 @@ export const HERO_CATALOG = Object.freeze([
   hero('shadow_fang', 'Shadow Fang', 'rare', 'assassin', { body: 0x1e1b4b, accent: 0xa855f7, hair: 0x0f172a }),
   // Epic
   hero('stone_warden', 'Stone Warden', 'epic', 'tank', { body: 0x57534e, accent: 0x84cc16, hair: 0x292524 }),
-  hero('storm_weaver', 'Storm Weaver', 'epic', 'mage', { body: 0x0d9488, accent: 0x67e8f9, hair: 0xf1f5f9 }),
+  hero('storm_weaver', 'Arcane Mage', 'epic', 'mage', { body: 0x0d9488, accent: 0x67e8f9, hair: 0xf1f5f9 }),
   hero('sun_paladin', 'Sun Paladin', 'epic', 'warrior', { body: 0xfbbf24, accent: 0xfffbeb, hair: 0xb45309 }),
   hero('venom_stalker', 'Venom Stalker', 'epic', 'assassin', { body: 0x166534, accent: 0xa3e635, hair: 0x052e16 }),
   // Legendary
@@ -48,7 +50,7 @@ export const HERO_CATALOG = Object.freeze([
   // Mythic
   hero('void_empress', 'Void Empress', 'mythic', 'mage', { body: 0x4c1d95, accent: 0xf472b6, hair: 0xfafafa }),
   hero('phoenix_saint', 'Phoenix Saint', 'mythic', 'healer', { body: 0xea580c, accent: 0xfde047, hair: 0xfef2f2 }),
-  hero('eclipse_reaper', 'Eclipse Reaper', 'mythic', 'assassin', { body: 0x0f172a, accent: 0xef4444, hair: 0x9ca3af }),
+  hero('eclipse_reaper', 'Void Walker', 'mythic', 'assassin', { body: 0x0f172a, accent: 0xef4444, hair: 0x9ca3af }),
 ]);
 
 const BY_ID = new Map(HERO_CATALOG.map((h) => [h.id, h]));

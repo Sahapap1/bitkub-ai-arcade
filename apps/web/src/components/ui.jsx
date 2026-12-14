@@ -92,22 +92,23 @@ export function Countdown({ to, prefix = '' }) {
   return <span>{prefix}{Math.floor(s / 60)}:{String(s % 60).padStart(2, '0')}</span>;
 }
 
-// One colour per menu (UI 1.1): left button, window header and the window's main button.
+// One colour per menu (UI 1.1, v4.0 darker tones): `bg` fills the menu button and window header,
+// `color` is the lighter accent for text and edges on the dark UI.
 export const MENUS = [
-  { id: 'heroes', title: 'HEROES', icon: 'hero', color: '#38bdf8', btn: 'blue' },
-  { id: 'bag', title: 'BAG', icon: 'bag', color: '#b45309', btn: 'leather' },
-  { id: 'dungeon', title: 'DUNGEON', icon: 'map', color: '#fb923c', btn: 'orange' },
-  { id: 'blacksmith', title: 'BLACKSMITH', icon: 'hammer', color: '#dc2626', btn: 'brick' },
-  { id: 'shop', title: 'SHOP', icon: 'orb', color: '#a855f7', btn: 'purple' },
-  { id: 'market', title: 'MARKET', icon: 'chest', color: '#fbbf24', btn: 'gold' },
+  { id: 'heroes', title: 'HEROES', icon: 'hero', bg: '#1e4a8a', color: '#60a5fa', btn: 'blue' },
+  { id: 'bag', title: 'BAG', icon: 'bag', bg: '#5a3a22', color: '#d6a06a', btn: 'leather' },
+  { id: 'dungeon', title: 'DUNGEON', icon: 'map', bg: '#9a4a12', color: '#fb923c', btn: 'orange' },
+  { id: 'blacksmith', title: 'BLACKSMITH', icon: 'hammer', bg: '#7f1d1d', color: '#f87171', btn: 'brick' },
+  { id: 'market', title: 'MARKET', icon: 'chest', bg: '#8a6a12', color: '#fbbf24', btn: 'gold' },
+  { id: 'shop', title: 'SHOP', icon: 'orb', bg: '#4c1d95', color: '#c084fc', btn: 'purple' },
 ];
 
 /**
- * Menu window over the battle (UI 4.1): one at a time, ~72% of the screen, centre-right,
- * leaving the left menu and Top Bar visible. Closes with ✕, Esc or a click on the battle.
- * The header shows a small wave indicator so the player knows the fight goes on.
+ * Menu window (UI 4.1): one at a time, filling the battle area (status bar and hero cards included),
+ * never the left panel or the Top Bar. Closes with ✕, Esc, the same menu button, or a click on the margin.
+ * The header shows a small wave indicator and heroes alive, so the player knows the fight goes on.
  */
-export function Window({ menu, onClose, waveTag, alert, headerExtra, children }) {
+export function Window({ menu, onClose, waveTag, alive, alert, headerExtra, children }) {
   useEffect(() => {
     const onKey = (e) => { if (e.key === 'Escape') onClose(); };
     window.addEventListener('keydown', onKey);
@@ -115,14 +116,15 @@ export function Window({ menu, onClose, waveTag, alert, headerExtra, children })
   }, [onClose]);
   return (
     <>
-      <div className="absolute inset-0 z-20 bg-black/50" onClick={onClose} />
-      <div className="absolute z-30 top-[64px] bottom-3 left-[124px] right-3 xl:right-[4%] flex flex-col px-panel animate-pop" style={{ borderColor: menu.color }}>
-        <div className="flex items-center gap-3 px-3 py-1.5 border-b-3 shrink-0" style={{ background: `${menu.color}33`, borderColor: menu.color }}>
+      <div className="absolute inset-0 bg-black/50" onClick={onClose} />
+      <div className="absolute inset-1.5 flex flex-col px-panel animate-pop" style={{ borderColor: menu.color }}>
+        <div className="flex items-center gap-3 px-3 py-1.5 border-b-3 shrink-0" style={{ background: menu.bg ?? `${menu.color}33`, borderColor: menu.color }}>
           <PixelIcon name={menu.icon} size={18} />
-          <h1 className="font-pixel text-lg drop-shadow-[2px_2px_0_#000]" style={{ color: menu.color }}>{menu.title}</h1>
+          <h1 className="font-pixel text-lg text-white drop-shadow-[2px_2px_0_#000]">{menu.title}</h1>
           {headerExtra}
           <div className="flex-1" />
           <span className={`font-pixel text-[11px] px-2 py-0.5 bg-black/50 ${alert ? 'text-rose-400 animate-pulse' : 'text-slate-300'}`}>{alert ?? waveTag}</span>
+          {alive && <span className="font-pixel text-[11px] px-2 py-0.5 bg-black/50 text-slate-300" title="ฮีโร่ที่ยังมีชีวิต / ขนาดทีม">👥 {alive}</span>}
           <Button size="sm" color="dark" onClick={onClose} aria-label="Close">✕</Button>
         </div>
         <div className="flex-1 min-h-0 overflow-hidden relative">{children}</div>
@@ -149,16 +151,6 @@ export function Toast({ toast }) {
   return (
     <div key={toast.id} className={`fixed top-16 left-1/2 -translate-x-1/2 z-[60] animate-pop px-panel px-4 py-2 font-sans text-sm ${toast.kind === 'error' ? 'text-rose-300' : 'text-emerald-300'}`}>
       {toast.message}
-    </div>
-  );
-}
-
-export function RotateOverlay() {
-  return (
-    <div className="rotate-overlay fixed inset-0 z-[100] bg-ink flex-col items-center justify-center gap-4 text-center p-6">
-      <div className="text-5xl" style={{ animation: 'spin-slow 2s linear infinite' }}>📱</div>
-      <p className="font-pixel text-amber-300">กรุณาหมุนจอ</p>
-      <p className="text-sm text-slate-400">เกมนี้เล่นในแนวนอน (Landscape) เท่านั้น</p>
     </div>
   );
 }

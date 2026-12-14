@@ -1,19 +1,19 @@
 import {
   STARTING_GOLD, SUMMON_COST, RUN_SPEEDS, WAVES_PER_MAP, BAG_START_SLOTS, ITEM_GOLD_VALUE,
-  DEFEAT_SCREEN_MS, ONLINE_WINDOW_MS, TEAM_SLOT_UNLOCKS,
+  DEFEAT_SCREEN_MS, AUTO_RESTART_MS, HEARTBEAT_TIMEOUT_MS, TEAM_SLOT_UNLOCKS, START_TEAM_SLOTS,
 } from '@pwd/shared/constants';
 import { randomId, hashSeed } from '@pwd/shared/utils';
 import { STARTER_HEROES, getHeroDef, CLASS_INFO } from '../data/heroes.js';
 import { getBuff } from '../data/buffs.js';
 import { heroStats, powerScore } from './stats.js';
 import {
-  teamSlotsFor, nextSlotUnlock, unlockedCheckpoints, unlockedCycles, addExp, expToNext, levelCap,
+  nextTeamSlot, unlockedCheckpoints, unlockedCycles, addExp, expToNext, levelCap,
 } from './progression.js';
 import { rollSummon } from './gacha.js';
 import { isHeroLocked, inRun, fodderFor } from './blacksmith.js';
 import { chooseBuff, heldBuffs } from './buffs.js';
 import {
-  createRun, advanceRun, takeFinishedLoot, runTickAt, timeAtTick, setRunSpeed, currentSpeed, currentWave,
+  createRun, advanceRun, takeFinishedLoot, runTickAt, timeAtTick, setRunSpeed, currentSpeed, currentWave, pauseRun, resumeRun,
 } from '../engine/run.js';
 import { fail } from './errors.js';
 
@@ -40,13 +40,13 @@ export function createPlayer({ id, name, now }) {
     heroes,
     items: [],
     bagSlots: BAG_START_SLOTS,
+    teamSlots: START_TEAM_SLOTS,
     team: heroes.map((h) => h.uid),
     pity: 0,
     auto: true, // AUTO is on by default (GDD 4.3)
     speed: 1,
     run: null,
     lastDefeat: null,
-    lastAway: null,
     lastSeen: now,
     stats: { runs: 0, summons: 0, defeats: 0, itemsToGold: 0 },
     settings: { sound: true, graphics: 'high' },
@@ -67,7 +67,7 @@ function snapshotTeam(player) {
 
 function beginRun(player, { startWave, seed, runId, now }) {
   if (!player.team.length) fail('EMPTY_TEAM', 'ยังไม่ได้จัดทีม');
-  player.run = createRun({ id: runId, team: snapshotTeam(player), startWave, seed, now, speed: player.speed, bestAtStart: player.bestWave });
+  player.run = createRun({ id: runId, team: snapshotTeam(player), startWave, seed, now, speed: player.speed, bestAtStart: player.bestWave, auto: player.auto });
   player.stats.runs += 1;
   return player.run;
 }
@@ -111,47 +111,55 @@ function endRun(player, reason, now) {
 }
 
 /**
- * Brings the player up to `now`: simulates the Run, credits loot, ends a wiped Run after the
- * 1 s defeat screen and, with AUTO on, starts the next Run at Wave 1 (GDD 4.3).
+ * Brings the player up to `now`: simulates the Run, credits loot, ends a wiped Run after the defeat
+ * screen and, with AUTO on, starts the next Run at Wave 1 two seconds after the wipe (GDD v4.0 4.1).
+ * No offline play (GDD v4.1 9): when no heartbeat came for HEARTBEAT_TIMEOUT_MS the Run is paused at
+ * that moment, so nothing is simulated or earned while the player is away.
  * Call before every read or action. Mutates player.
  */
 export function syncPlayer(player, now) {
+  player.teamSlots ??= Math.max(START_TEAM_SLOTS, Math.min(player.team.length, 8)); // saves made before v3.2
+  delete player.lastAway; // v4.0: no offline summary any more
+  if (player.run) { // Runs saved before v4.0
+    player.run.autoPicks ??= [];
+    player.run.auto ??= player.auto;
+    player.run.speed ??= player.run.timing.segments.at(-1).speed || player.speed;
+    player.run.paused ??= null;
+  }
   const prevSeen = player.lastSeen ?? now;
-  const away = now - prevSeen > ONLINE_WINDOW_MS * 2;
-  const before = away ? { gold: player.gold, items: player.items.length + player.stats.itemsToGold, defeats: player.stats.defeats, best: player.bestWave } : null;
+  const lostAt = now - prevSeen > HEARTBEAT_TIMEOUT_MS ? prevSeen + HEARTBEAT_TIMEOUT_MS : null;
 
   for (let guard = 0; guard < 100 && player.run; guard += 1) {
     const run = player.run;
+    if (lostAt !== null && !run.paused) pauseRun(run, lostAt);
     const tick = runTickAt(run, now);
     advanceRun(run, tick);
     creditLoot(player, run, tick);
     if (!run.ended) break;
     const wipeAt = timeAtTick(run, run.endTick);
-    if (now < wipeAt + DEFEAT_SCREEN_MS) break; // the defeat screen is still up
+    const restartAt = wipeAt + (player.auto ? AUTO_RESTART_MS : DEFEAT_SCREEN_MS);
+    if (now < restartAt) break; // the defeat screen is still up
     endRun(player, 'wiped', wipeAt);
-    // ❓ GDD 5.3: AUTO restarts only if the player was around when the team fell.
-    if (!player.auto || wipeAt - prevSeen > ONLINE_WINDOW_MS) break;
-    const at = wipeAt + DEFEAT_SCREEN_MS;
-    beginRun(player, { startWave: 1, seed: hashSeed(run.seed, player.stats.runs), runId: randomId('r'), now: at });
+    if (!player.auto) break;
+    beginRun(player, { startWave: 1, seed: hashSeed(run.seed, player.stats.runs), runId: randomId('r'), now: restartAt });
   }
 
   player.lastSeen = now;
-  // AUTO on and nothing running (e.g. back after an offline wipe): play on from Wave 1.
+  // AUTO on and nothing running: play on from Wave 1.
   if (!player.run && player.auto && player.team.length) {
     beginRun(player, { startWave: 1, seed: hashSeed(Math.floor(now / 1000), player.stats.runs, 99), runId: randomId('r'), now });
   }
-  if (before) {
-    player.lastAway = {
-      since: prevSeen,
-      at: now,
-      gold: player.gold - before.gold,
-      items: player.items.length + player.stats.itemsToGold - before.items,
-      defeats: player.stats.defeats - before.defeats,
-      bestWave: player.bestWave,
-      newBest: player.bestWave > before.best,
-    };
-  }
   return player;
+}
+
+/** The tab was hidden / closed (UI 2.9): the Run stops at once. */
+export function pausePlayerRun(player, now) {
+  if (player.run && !player.run.ended) pauseRun(player.run, now);
+}
+
+/** [▶ เล่นต่อ]: the Run goes on from the same wave. */
+export function resumePlayerRun(player, now) {
+  if (player.run) resumeRun(player.run, now);
 }
 
 // ---------- Team ----------
@@ -160,10 +168,21 @@ export function syncPlayer(player, now) {
 export function setTeam(player, heroUids) {
   const unique = [...new Set(heroUids)];
   if (unique.length === 0) fail('EMPTY_TEAM', 'ต้องมีฮีโร่ในทีมอย่างน้อย 1 ตัว');
-  const slots = teamSlotsFor(player.bestWave);
+  const slots = player.teamSlots;
   if (unique.length > slots) fail('TEAM_FULL', `ทีมมีได้สูงสุด ${slots} ตัว`);
   unique.forEach((uid) => { if (!player.heroes.some((h) => h.uid === uid)) fail('HERO_NOT_FOUND', 'ไม่พบฮีโร่', 404); });
   player.team = unique;
+}
+
+/** Buy the next team slot: Best Wave reached and Gold paid (GDD 4.6, Blacksmith > ขยายช่องทีม). */
+export function buyTeamSlot(player) {
+  const next = nextTeamSlot(player.teamSlots);
+  if (!next) fail('TEAM_MAX', 'ช่องทีมครบ 8 ช่องแล้ว');
+  if (player.bestWave < next.wave) fail('WAVE_LOW', `ต้องถึง Best Wave ${next.wave} ก่อน`);
+  if (player.gold < next.cost) fail('NO_GOLD', 'Gold ไม่พอ');
+  player.gold -= next.cost;
+  player.teamSlots = next.slots;
+  return { slots: player.teamSlots };
 }
 
 export function markHeroesSeen(player) {
@@ -172,10 +191,6 @@ export function markHeroesSeen(player) {
 
 export function markItemsSeen(player) {
   player.items.forEach((i) => { i.isNew = false; });
-}
-
-export function dismissAway(player) {
-  player.lastAway = null;
 }
 
 // ---------- Shop ----------
@@ -217,6 +232,7 @@ export function changeRunSpeed(player, speed, now) {
 
 export function setAuto(player, auto) {
   player.auto = Boolean(auto);
+  if (player.run) player.run.auto = player.auto;
 }
 
 /** Pick (or skip with null) the open Run Buff choice. It counts from the next wave (GDD 4.8). */
@@ -253,6 +269,8 @@ export function runView(run, now) {
     buffs: run.buffs,
     held: heldBuffs(run.buffs).map(buffView),
     offer: run.offer ? { wave: run.offer.wave, choices: run.offer.choices.map(buffView) } : null,
+    autoPicks: (run.autoPicks ?? []).map((p) => ({ wave: p.wave, buff: buffView(p.buffId) })),
+    paused: run.paused,
     ended: run.ended,
     endWave: run.endWave,
     totals: { gold: run.totals.gold, weapons: run.totals.items.filter((i) => i.slot === 'weapon').length, armors: run.totals.items.filter((i) => i.slot === 'armor').length },
@@ -291,8 +309,8 @@ export function playerView(player, now) {
     name: player.name,
     gold: player.gold,
     bestWave: player.bestWave,
-    teamSlots: teamSlotsFor(player.bestWave),
-    nextSlot: nextSlotUnlock(player.bestWave),
+    teamSlots: player.teamSlots,
+    nextSlot: nextTeamSlot(player.teamSlots),
     slotUnlocks: TEAM_SLOT_UNLOCKS,
     checkpoints: unlockedCheckpoints(player.bestWave),
     latestCheckpoint: unlockedCheckpoints(player.bestWave).at(-1),
@@ -308,7 +326,6 @@ export function playerView(player, now) {
     speed: player.speed,
     run: player.run ? runView(player.run, now) : null,
     lastDefeat: player.lastDefeat,
-    lastAway: player.lastAway,
     settings: player.settings,
     serverTime: now,
   };

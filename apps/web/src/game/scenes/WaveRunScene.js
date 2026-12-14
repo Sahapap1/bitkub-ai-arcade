@@ -1,27 +1,59 @@
 import Phaser from 'phaser';
 import { TICK_MS, WAVE_TRANSITION_TICKS, SKILL_FIRST_CAST, BUFF_EVERY } from '@pwd/shared/constants';
-import { stepWave, waveInputs, waveInfo, skillCdTicks, getHeroDef, CLASS_INFO } from '@pwd/game-rules';
-import { createBackdrop, BASE_W } from '../backgrounds/backdrop.js';
+import {
+  stepWave, waveInputs, waveInfo, skillCdTicks, getHeroDef, CLASS_INFO, heroHomeX, monsterHomeX, getBuff,
+} from '@pwd/game-rules';
+import { createBackdrop, preloadBackdrops, BASE_W, BASE_H, GROUND_Y } from '../backgrounds/backdrop.js';
+import { sheetFor, sheetKey, animKey, preloadHeroSheets, createHeroAnims } from '../sprites/sheets.js';
 import { ensureTexture, heroCanvas, heroKey, monsterCanvas, monsterKey } from '../sprites/pixelArt.js';
 
 const FONT = 'Silkscreen, monospace';
-const SKILL_COLOR = { cleave: 0xfbbf24, bulwark: 0x60a5fa, volley: 0x84cc16, fireball: 0xf97316, heal: 0x4ade80, backstab: 0xa855f7, stomp: 0xef4444 };
-const SKILL_LABEL = { cleave: 'CLEAVE!', bulwark: 'BULWARK!', volley: 'VOLLEY!', fireball: 'FIREBALL!', heal: 'RADIANCE!', backstab: 'BACKSTAB!', stomp: 'STOMP!' };
+const SKILL_COLOR = { cleave: 0xfbbf24, bulwark: 0x60a5fa, volley: 0x84cc16, fireball: 0xf97316, heal: 0x4ade80, backstab: 0xa855f7, stomp: 0xef4444, resurrect: 0xfef08a };
+const SKILL_LABEL = { cleave: 'CLEAVE!', bulwark: 'BULWARK!', volley: 'VOLLEY!', fireball: 'FIREBALL!', heal: 'RADIANCE!', backstab: 'BACKSTAB!', stomp: 'STOMP!', resurrect: 'RESURRECTION!' };
+// Extra distance the team walks between waves (Art Design v1 6: D ⚙️ 160 px).
+const TRAVEL_PX = 160;
 const RANGED = new Set(['archer', 'mage', 'healer']);
+const LUNGE_MS = 150;
+
+/** x on a movement track [[tick, x], ...] (linear between points, held after the last). */
+function trackX(track, tick) {
+  if (!track?.length) return null;
+  if (tick <= track[0][0]) return track[0][1];
+  for (let i = 1; i < track.length; i += 1) {
+    const [t1, x1] = track[i];
+    if (tick <= t1) {
+      const [t0, x0] = track[i - 1];
+      return t1 === t0 ? x1 : x0 + (x1 - x0) * ((tick - t0) / (t1 - t0));
+    }
+  }
+  return track.at(-1)[1];
+}
+
+/** Is the unit walking at this tick? (its track changes x around it) */
+function walkingAt(track, tick) {
+  if (!track) return false;
+  const a = trackX(track, tick - 1);
+  const b = trackX(track, tick + 1);
+  return Math.abs(b - a) > 0.5;
+}
 
 /**
  * The battle: the home screen of the game (UI 2). It plays back the server-owned Run by
  * re-simulating each wave with the same deterministic engine, seed and buffs, so every hit
- * shown is the real outcome. With no Run (AUTO off, waiting for PLAY) the team idles at Wave 1.
+ * and every step shown is the real outcome (GDD 4.5: melee units walk in, ranged units follow).
+ * With no Run (AUTO off, waiting for PLAY) the team idles at Wave 1.
  *
  * Registry inputs: 'run' (run view or null), 'idleTeam' ([heroId]), 'serverNow' (fn), 'quality'.
  * game.events out: 'hud' (state for the React HUD), 'loot' (a wave was cleared),
- *                  'buffWave' (a buff wave started), 'defeat' (the team fell).
+ *                  'buffWave' (a buff wave started), 'defeat' (the team fell), 'map' (map changed).
  */
 export default class WaveRunScene extends Phaser.Scene {
   constructor() { super('wave-run'); }
 
+  preload() { preloadHeroSheets(this); preloadBackdrops(this); }
+
   create() {
+    createHeroAnims(this);
     this.quality = this.game.registry.get('quality') ?? 'high';
     this.serverNow = this.game.registry.get('serverNow') ?? (() => Date.now());
     this.backdrop = null;
@@ -30,12 +62,12 @@ export default class WaveRunScene extends Phaser.Scene {
     this.monsterSprites = [];
     this.floaters = 0;
     this.hudTimer = 0;
-    this.walk = 0;
+    this.incoming = null;
     this.view = null;
     this.cur = null;
 
-    this.banner = this.add.text(BASE_W / 2, 92, '', { fontFamily: FONT, fontSize: '20px', color: '#ffffff', stroke: '#000000', strokeThickness: 4 }).setOrigin(0.5).setDepth(1000).setAlpha(0);
-    this.subBanner = this.add.text(BASE_W / 2, 114, '', { fontFamily: FONT, fontSize: '10px', color: '#fde68a', stroke: '#000000', strokeThickness: 3 }).setOrigin(0.5).setDepth(1000).setAlpha(0);
+    this.banner = this.add.text(BASE_W / 2, 70, '', { fontFamily: FONT, fontSize: '20px', color: '#ffffff', stroke: '#000000', strokeThickness: 4 }).setOrigin(0.5).setDepth(1000).setAlpha(0);
+    this.subBanner = this.add.text(BASE_W / 2, 92, '', { fontFamily: FONT, fontSize: '10px', color: '#fde68a', stroke: '#000000', strokeThickness: 3 }).setOrigin(0.5).setDepth(1000).setAlpha(0);
 
     this.sync(this.game.registry.get('run'));
     const onChange = (_p, key, value) => {
@@ -61,12 +93,14 @@ export default class WaveRunScene extends Phaser.Scene {
     const newRun = !this.view || this.view.id !== view.id;
     const buffsChanged = !newRun && JSON.stringify(this.view.buffs) !== JSON.stringify(view.buffs);
     this.view = view;
-    this.clock = { tick: view.tick, at: this.serverNow(), speed: view.speed };
+    // Paused (tab was away, GDD v4.1): the clock stands still until [▶ เล่นต่อ].
+    this.clock = { tick: view.tick, at: this.serverNow(), speed: view.paused ? 0 : view.speed };
     if (newRun) {
       this.clearedLocal = new Map();
       this.reported = new Set();
       this.revived = new Map();
       this.cur = null;
+      this.incoming = null;
       if (view.startWave === 1 && view.current.wave === 1) this.cameras.main.fadeIn(350, 0, 0, 0);
       this.loadWave(view.current);
       return;
@@ -84,7 +118,7 @@ export default class WaveRunScene extends Phaser.Scene {
     return this.clock.tick + ((this.serverNow() - this.clock.at) / TICK_MS) * this.clock.speed;
   }
 
-  speedFactor() { return this.clock?.speed ?? 1; }
+  speedFactor() { return this.clock?.speed || this.view?.speed || 1; }
 
   // ---------- Idle (no Run) ----------
 
@@ -109,16 +143,18 @@ export default class WaveRunScene extends Phaser.Scene {
     this.cur = { cursor, summary, sim, next, mods, idx: 0, done: false, lastCast: new Map() };
     const info = waveInfo(cursor.wave);
 
-    // Heroes that were down and stand again (Map Boss revive) get a label on their card.
-    if (prev && prev.sim && prev.cursor.wave + 1 === cursor.wave && waveInfo(prev.cursor.wave).isMapBoss) {
-      cursor.state.forEach((s, i) => { if (s.hp > 0 && prev.sim.teamState[i]?.hp <= 0) this.revived.set(i, this.time.now + 3000); });
-    }
     const mapChanged = this.setBackdrop(info.mapIndex, info.nightmare);
     this.buildHeroes(this.view.team, cursor.state);
-    this.buildMonsters(sim.monsters);
+    // The monsters already walked in with the ground during the transition: keep them (same wave + seed = same pack).
+    if (this.incoming === cursor.wave && !mapChanged) {
+      this.monsterSprites.forEach((u) => { u.sprite.x = u.home.x; u.shadow.x = u.home.x; u.sprite.setAlpha(1); });
+    } else {
+      this.buildMonsters(sim.monsters);
+    }
+    this.incoming = null;
 
     if (mapChanged && prev) {
-      // New map: fade to black and show its name (UI 2.8). Nightmare: shake + warning.
+      // New map: fade to black and show its name (UI 2.10). Nightmare: shake + warning.
       this.cameras.main.fadeIn(500, 0, 0, 0);
       if (info.nightmare && info.waveInMap === 1 && info.mapIndex === 0) {
         this.cameras.main.shake(500, 0.01);
@@ -140,44 +176,60 @@ export default class WaveRunScene extends Phaser.Scene {
     this.backdrop = createBackdrop(this, { mapIndex, nightmare, quality: this.quality });
     this.backdrop.objects.forEach((o) => o.setDepth(-100));
     this.backdropKey = key;
+    this.game.events.emit('map', { mapIndex, nightmare });
     return true;
   }
 
-  heroLayout(team) {
-    const front = team.map((h, i) => ({ h, i })).filter((x) => x.h.row === 'front');
-    const back = team.map((h, i) => ({ h, i })).filter((x) => x.h.row === 'back');
-    const pos = [];
-    const place = (list, x) => list.forEach(({ i }, k) => {
-      const n = list.length;
-      const y = n === 1 ? 214 : 200 + (k / (n - 1)) * 30;
-      pos[i] = { x: x - (k % 2) * 10 + (n > 4 ? k * 2 : 0), y, scale: n > 3 ? 1.5 : 2 };
-    });
-    place(front, 196);
-    place(back, 118);
-    return pos;
+  /** A sprite with an oval shadow under its feet (GDD 8.6). */
+  makeUnit({ key, texture, sprite: given, x, y, scale, side, maxHp, hp, extra }) {
+    const sprite = given ?? this.add.image(x, y, texture).setOrigin(0.5, 1).setScale(scale).setDepth(y);
+    const w = Math.max(10, extra?.bodyHeight ? extra.bodyHeight * 0.6 : sprite.displayWidth * 0.7);
+    const shadow = this.add.ellipse(x, y, w, Math.max(3, w / 4), 0x000000, 0.35).setDepth(y - 1);
+    return { key, sprite, shadow, home: { x, y }, maxHp, hp, side, lungeAt: -1e9, dir: side === 'hero' ? 1 : -1, bar: this.add.graphics().setDepth(900), ...extra };
+  }
+
+  destroyUnits(list) {
+    list.forEach((s) => { s.sprite.destroy(); s.shadow.destroy(); s.bar.destroy(); s.icons?.destroy(); });
   }
 
   buildHeroes(team, state) {
-    this.heroSprites.forEach((s) => { s.sprite.destroy(); s.bar.destroy(); });
-    const pos = this.heroLayout(team);
+    this.destroyUnits(this.heroSprites);
+    const xs = heroHomeX(team);
+    const scale = team.length > 5 ? 1.5 : 2;
+    let f = 0;
+    let b = 0;
     this.heroSprites = team.map((h, i) => {
-      const p = pos[i];
-      const sprite = this.add.image(p.x, p.y, ensureTexture(this, heroKey(h.heroId), () => heroCanvas(h.heroId))).setOrigin(0.5, 1).setScale(p.scale).setDepth(p.y);
-      const unit = { key: `h${i}`, sprite, home: { x: p.x, y: p.y }, maxHp: h.stats.hp, hp: state[i].hp, cls: h.class, side: 'hero', bar: this.add.graphics().setDepth(900) };
-      if (unit.hp <= 0) { sprite.setVisible(false); unit.dead = true; }
+      // Front row stands a little lower than the back row; neighbours are staggered in depth.
+      const y = h.row === 'front' ? GROUND_Y + 10 + (f++ % 2) * 4 : GROUND_Y + 3 + (b++ % 2) * 4;
+      // Hand-drawn sprite sheet when the hero has one (main e3905d5), else the procedural sprite.
+      const sheet = sheetFor(h.heroId);
+      const sprite = sheet
+        ? this.add.sprite(xs[i], y, sheetKey(h.heroId)).setOrigin(0.5, sheet.originY ?? 1).setScale(scale * sheet.scale).setDepth(y).play(animKey(h.heroId, 'idle'))
+        : null;
+      const unit = this.makeUnit({
+        key: `h${i}`, sprite, texture: sheet ? null : ensureTexture(this, heroKey(h.heroId), () => heroCanvas(h.heroId)), x: xs[i], y, scale,
+        side: 'hero', maxHp: h.stats.hp, hp: state[i].hp,
+        extra: { cls: h.class, idx: i, heroId: h.heroId, animated: Boolean(sheet), bodyHeight: sheet ? (sheet.bodyHeight ?? sheet.frameHeight) * scale * sheet.scale : null },
+      });
+      unit.icons = this.add.text(xs[i], 0, '', { fontSize: '7px' }).setOrigin(0.5, 1).setDepth(901);
+      if (unit.hp <= 0) { unit.sprite.setVisible(false); unit.shadow.setVisible(false); unit.dead = true; }
       return unit;
     });
   }
 
   buildMonsters(monsters) {
-    this.monsterSprites.forEach((s) => { s.sprite.destroy(); s.bar.destroy(); });
+    this.destroyUnits(this.monsterSprites);
+    const xs = monsterHomeX(monsters);
     this.monsterSprites = monsters.map((m, i) => {
       const scale = m.kind === 'boss' ? 3.2 : m.kind === 'mini' ? 2.5 : 1.7;
-      const x = m.kind === 'normal' ? 300 + (i % 3) * 52 + Math.floor(i / 3) * 26 : 380;
-      const y = m.kind === 'normal' ? 200 + ((i * 13) % 30) : 222;
-      const sprite = this.add.image(x + 220, y, ensureTexture(this, monsterKey(m), () => monsterCanvas(m))).setOrigin(0.5, 1).setScale(scale).setDepth(y);
-      this.tweens.add({ targets: sprite, x, duration: 500 / this.speedFactor(), ease: 'Quad.out' });
-      return { key: `m${i}`, sprite, home: { x, y }, maxHp: m.hp, hp: m.hp, side: 'monster', kind: m.kind, bar: this.add.graphics().setDepth(900) };
+      const y = m.kind === 'normal' ? GROUND_Y + 4 + ((i * 5) % 12) : GROUND_Y + 8;
+      const unit = this.makeUnit({
+        key: `m${i}`, texture: ensureTexture(this, monsterKey(m), () => monsterCanvas(m)), x: xs[i], y, scale,
+        side: 'monster', maxHp: m.hp, hp: m.hp, extra: { kind: m.kind },
+      });
+      unit.sprite.setAlpha(0);
+      this.tweens.add({ targets: unit.sprite, alpha: 1, duration: 250 });
+      return unit;
     });
   }
 
@@ -191,7 +243,7 @@ export default class WaveRunScene extends Phaser.Scene {
   update(time, dt) {
     if (!this.cur) {
       this.backdrop?.update(dt, 0);
-      this.heroSprites.forEach((h, i) => { h.sprite.y = h.home.y - Math.sin(time / 300 + i) * 0.6; });
+      this.heroSprites.forEach((h, i) => { if (!h.animated) h.sprite.y = h.home.y - Math.sin(time / 300 + i) * 0.6; });
       this.hudTimer -= dt;
       if (this.hudTimer <= 0) { this.hudTimer = 400; this.emitHud(); }
       return;
@@ -215,15 +267,34 @@ export default class WaveRunScene extends Phaser.Scene {
       else this.onDefeat(this.cur);
     }
 
-    // Walk to the next wave during the transition.
+    // After a clear the team walks on and the world scrolls left (GDD v4.0 4.2, Art Design v1 6): the ground moves
+    // advance + D, so the heroes drift back to their start line on screen while only ever walking forward.
+    // The next pack is part of the world: it slides in from the right with the ground.
     const walking = this.cur.done && sim.cleared;
-    this.walk += walking ? dt : 0;
-    this.backdrop?.update(dt, walking ? 70 * Math.min(this.speedFactor(), 2) : 0);
-    this.heroSprites.forEach((h, i) => {
-      if (h.hp <= 0) return;
-      h.sprite.y = h.home.y - (walking ? Math.abs(Math.sin(this.walk / 90 + i)) * 2 : Math.sin(time / 300 + i) * 0.6);
-    });
-    this.monsterSprites.forEach((m, i) => { if (m.hp > 0 && m.kind !== 'normal') m.sprite.y = m.home.y + Math.sin(time / 400 + i) * 1.2; });
+    const p = walking ? Math.min(1, (local - sim.ticks) / (WAVE_TRANSITION_TICKS * 0.8)) : 0;
+    const travel = walking ? (this.cur.advance ?? 0) + TRAVEL_PX : 0;
+    const scrollTo = travel * p;
+    const step = Math.max(0, scrollTo - (this.cur.scrolled ?? 0));
+    this.cur.scrolled = Math.max(this.cur.scrolled ?? 0, scrollTo);
+    this.backdrop?.update(dt, dt > 0 ? (step * 1000) / dt : 0);
+    const tracks = sim.tracks ?? {};
+    const lungeDur = LUNGE_MS / this.speedFactor();
+    for (const u of [...this.heroSprites, ...this.monsterSprites]) {
+      if (u.dead) continue;
+      const tr = tracks[u.key];
+      let x;
+      if (u.side === 'monster' && this.incoming) x = u.home.x + travel - scrollTo;
+      else x = trackX(tr, Math.min(local, sim.ticks)) ?? u.home.x;
+      if (walking && u.side === 'hero') x += (u.home.x - x) * p;
+      const lp = (time - u.lungeAt) / lungeDur;
+      if (lp >= 0 && lp < 1) x += u.dir * 7 * Math.sin(lp * Math.PI);
+      u.sprite.x = x;
+      u.shadow.x = x;
+      const moving = (walking && (u.side === 'hero' || this.incoming)) || (!this.cur.done && walkingAt(tr, local));
+      const i = Number(u.key.slice(1));
+      if (u.animated) { this.setLoop(u, moving ? 'walk' : 'idle'); continue; }
+      u.sprite.y = u.home.y - (moving ? Math.abs(Math.sin(time / 90 + i)) * 2 : (u.side === 'monster' && u.kind !== 'normal' ? -Math.sin(time / 400 + i) * 1.2 : Math.sin(time / 300 + i) * 0.6));
+    }
 
     if (walking && local >= sim.ticks + WAVE_TRANSITION_TICKS) this.loadWave(this.cur.next);
 
@@ -236,7 +307,17 @@ export default class WaveRunScene extends Phaser.Scene {
     const { wave } = cur.cursor;
     const loot = cur.summary.loot;
     this.clearedLocal.set(wave, loot);
-    this.monsterSprites.forEach((m) => m.sprite.setAlpha(0));
+    this.monsterSprites.forEach((m) => { m.sprite.setAlpha(0); m.shadow.setVisible(false); });
+    // How far the front line walked in from its start (Art Design v1 6.1).
+    const alive = this.heroSprites.filter((u) => !u.dead);
+    cur.advance = Math.max(0, ...alive.map((u) => (trackX(cur.sim.tracks?.[u.key], cur.sim.ticks) ?? u.home.x) - u.home.x));
+    cur.scrolled = 0;
+    // Build the next pack now so it walks in with the scrolling ground (not on a map change: that fades to black).
+    if (cur.next && waveInfo(cur.next.wave).mapIndex === waveInfo(wave).mapIndex && waveInfo(cur.next.wave).cycle === waveInfo(wave).cycle) {
+      const { sim } = stepWave(this.view, cur.next, false);
+      this.buildMonsters(sim.monsters);
+      this.incoming = cur.next.wave;
+    }
     if (!this.reported.has(wave)) {
       this.reported.add(wave);
       this.game.events.emit('loot', { wave, loot });
@@ -254,7 +335,10 @@ export default class WaveRunScene extends Phaser.Scene {
     while (this.cur.sim.cleared && now - this.cur.cursor.tick > this.cur.sim.ticks + WAVE_TRANSITION_TICKS * 2 && guard < 500) {
       const { cursor, summary, next } = this.cur;
       this.clearedLocal.set(cursor.wave, summary.loot);
-      this.reported.add(cursor.wave);
+      if (!this.reported.has(cursor.wave)) {
+        this.reported.add(cursor.wave);
+        this.game.events.emit('loot', { wave: cursor.wave, loot: summary.loot, quiet: true });
+      }
       const step = stepWave(this.view, next, false);
       this.cur = { cursor: next, summary: step.summary, sim: step.sim, next: step.next, mods: waveInputs(this.view, next).mods, idx: 0, done: false, lastCast: new Map() };
       guard += 1;
@@ -265,13 +349,22 @@ export default class WaveRunScene extends Phaser.Scene {
   playEvent(e, fast) {
     const src = this.unit(e.src);
     if (!src) return;
+    if (e.type === 'cast') {
+      // Resurrection cast (GDD v4.1 4.3): 1.5 s of light on the Healer, then the ally stands up.
+      if (!fast) {
+        this.floatText(src.sprite.x, this.topY(src) - 4, 'RESURRECTION...', '#fef08a', 8);
+        const glow = this.add.ellipse(src.sprite.x, src.sprite.y - 2, 26, 8, 0xfef08a, 0.6).setDepth(src.sprite.depth - 2);
+        this.tweens.add({ targets: glow, alpha: 0.1, yoyo: true, repeat: 3, duration: 180 / this.speedFactor(), onComplete: () => glow.destroy() });
+      }
+      return;
+    }
     if (e.skill && src.side === 'hero') this.cur.lastCast.set(src.key, e.t);
     const sf = this.speedFactor();
-    const dir = src.side === 'hero' ? 1 : -1;
     if (!fast) {
-      const ranged = src.side === 'hero' && RANGED.has(src.cls);
+      const ranged = src.side === 'hero' ? RANGED.has(src.cls) : false;
+      if (src.animated) this.playOnce(src, 'attack');
       if (!ranged) {
-        this.tweens.add({ targets: src.sprite, x: src.home.x + dir * 10, duration: 70 / sf, yoyo: true, ease: 'Quad.out', onComplete: () => { src.sprite.x = src.home.x; } });
+        src.lungeAt = this.time.now;
       } else if (e.hits.length && !e.hits[0].heal) {
         const tgt = this.unit(e.hits[0].tgt);
         const color = src.cls === 'mage' ? 0xf97316 : src.cls === 'healer' ? 0xfde047 : 0xe5e7eb;
@@ -280,9 +373,9 @@ export default class WaveRunScene extends Phaser.Scene {
       }
       if (e.skill) {
         const c = SKILL_COLOR[e.skill] ?? 0xffffff;
-        this.floatText(src.sprite.x, src.sprite.y - src.sprite.displayHeight - 4, SKILL_LABEL[e.skill], `#${c.toString(16).padStart(6, '0')}`, 9);
+        this.floatText(src.sprite.x, this.topY(src) - 4, SKILL_LABEL[e.skill], `#${c.toString(16).padStart(6, '0')}`, 9);
         if (e.skill === 'fireball' || e.skill === 'volley' || e.skill === 'stomp') this.cameras.main.shake(120, e.skill === 'stomp' ? 0.008 : 0.004);
-        const flash = this.add.rectangle(BASE_W / 2, 135, BASE_W, 270, c, 0.15).setDepth(800);
+        const flash = this.add.rectangle(BASE_W / 2, BASE_H / 2, BASE_W, BASE_H, c, 0.15).setDepth(800);
         this.tweens.add({ targets: flash, alpha: 0, duration: 250 / sf, onComplete: () => flash.destroy() });
       }
     }
@@ -292,16 +385,17 @@ export default class WaveRunScene extends Phaser.Scene {
       tgt.hp = h.hp;
       if (!fast) {
         if (h.heal) {
-          this.floatText(tgt.sprite.x + 6, tgt.sprite.y - tgt.sprite.displayHeight, `+${h.amount}`, '#4ade80', 8);
+          this.floatText(tgt.sprite.x + 6, this.topY(tgt), `+${h.amount}`, '#4ade80', 8);
         } else {
-          this.floatText(tgt.sprite.x - 4, tgt.sprite.y - tgt.sprite.displayHeight, `${h.amount}`, h.crit ? '#fde047' : '#ffffff', h.crit ? 11 : 8);
+          this.floatText(tgt.sprite.x - 4, this.topY(tgt), `${h.amount}`, h.crit ? '#fde047' : '#ffffff', h.crit ? 11 : 8);
           tgt.sprite.setTintFill(0xffffff);
           this.time.delayedCall(60 / sf, () => tgt.sprite.clearTint());
         }
       }
       if (h.revive) {
-        this.revived.set(tgt.idx ?? Number(tgt.key.slice(1)), this.time.now + 3000);
-        this.floatText(tgt.sprite.x, tgt.sprite.y - tgt.sprite.displayHeight - 10, 'REVIVE!', '#93c5fd', 10);
+        if (tgt.dead) this.raise(tgt);
+        this.revived.set(Number(tgt.key.slice(1)), this.time.now + 3000);
+        this.floatText(tgt.sprite.x, this.topY(tgt) - 10, 'REVIVE!', '#93c5fd', 10);
       } else if (tgt.hp <= 0) {
         this.kill(tgt);
       }
@@ -313,9 +407,24 @@ export default class WaveRunScene extends Phaser.Scene {
     if (u.dead) return;
     u.dead = true;
     this.tweens.killTweensOf(u.sprite);
+    u.shadow.setVisible(false);
+    u.icons?.setVisible(false);
     if (u.side === 'monster') {
       this.tweens.add({ targets: u.sprite, alpha: 0, y: u.home.y + 4, duration: 260, onComplete: () => u.sprite.setVisible(false) });
       if (this.quality === 'high') this.burst(u.sprite.x, u.sprite.y - 10, 0xffffff);
+      return;
+    }
+    const spiritUp = () => {
+      const spirit = this.add.image(u.sprite.x, u.sprite.y, u.sprite.texture.key, u.sprite.frame.name).setOrigin(u.sprite.originX, u.sprite.originY).setScale(u.sprite.scale)
+        .setTintFill(0x93c5fd).setAlpha(0.7).setDepth(970);
+      this.tweens.add({ targets: spirit, y: spirit.y - 40, alpha: 0, duration: 1100, ease: 'Sine.out', onComplete: () => spirit.destroy() });
+      this.tweens.add({ targets: u.sprite, alpha: 0, duration: 500, onComplete: () => u.sprite.setVisible(false) });
+    };
+    if (u.animated) {
+      // Death row of the sheet, then the spirit (GDD 8.3).
+      u.sprite.anims.timeScale = 1;
+      u.sprite.play(animKey(u.heroId, 'die'));
+      u.sprite.once('animationcomplete', spiritUp);
       return;
     }
     this.tweens.add({
@@ -327,6 +436,38 @@ export default class WaveRunScene extends Phaser.Scene {
         this.tweens.add({ targets: u.sprite, alpha: 0, duration: 500, onComplete: () => u.sprite.setVisible(false) });
       },
     });
+  }
+
+  /** A fallen hero stands up again (Resurrection). */
+  raise(u) {
+    u.dead = false;
+    this.tweens.killTweensOf(u.sprite);
+    u.sprite.setVisible(true).setAlpha(1).setAngle(0);
+    u.shadow.setVisible(true);
+    u.icons?.setVisible(true);
+    if (u.animated) u.sprite.play(animKey(u.heroId, 'idle'));
+    if (this.quality === 'high') this.burst(u.sprite.x, u.sprite.y - 12, 0xfef08a);
+  }
+
+  /** Looping animation (idle / walk) unless a one-shot attack is still playing. */
+  setLoop(u, name) {
+    const key = animKey(u.heroId, name);
+    const cur = u.sprite.anims.currentAnim?.key;
+    if (cur === key) return;
+    if (cur === animKey(u.heroId, 'attack') && u.sprite.anims.isPlaying) return;
+    u.sprite.anims.timeScale = name === 'walk' ? Math.min(this.speedFactor(), 2) : 1;
+    u.sprite.play(key);
+  }
+
+  playOnce(u, name) {
+    if (u.dead) return;
+    u.sprite.play(animKey(u.heroId, name));
+    u.sprite.anims.timeScale = Math.min(this.speedFactor(), 3);
+  }
+
+  /** Top of the visible body (sheets with padding/effects report their body height). */
+  topY(u) {
+    return u.sprite.y - (u.bodyHeight ?? u.sprite.displayHeight);
   }
 
   burst(x, y, color) {
@@ -353,15 +494,18 @@ export default class WaveRunScene extends Phaser.Scene {
   }
 
   drawBars() {
+    // Up to 3 buff icons above our heroes' HP bars (UI 2.9).
+    const icons = this.view ? this.view.held.slice(-3).map((b) => getBuff(b.id)?.icon ?? '').join('') : '';
     for (const u of [...this.heroSprites, ...this.monsterSprites]) {
       u.bar.clear();
-      if (u.hp <= 0 || !u.sprite.visible || u.sprite.alpha < 0.5) continue;
+      if (u.hp <= 0 || !u.sprite.visible || u.sprite.alpha < 0.5) { u.icons?.setText(''); continue; }
       const w = u.kind === 'boss' ? 40 : u.kind === 'mini' ? 30 : 18;
       const x = u.sprite.x - w / 2;
-      const y = u.sprite.y - u.sprite.displayHeight - 4;
+      const y = this.topY(u) - 4;
       const pct = Math.max(0, Math.min(1, u.hp / u.maxHp));
       u.bar.fillStyle(0x000000, 0.8).fillRect(x - 1, y - 1, w + 2, 4);
       u.bar.fillStyle(u.side === 'hero' ? 0x4ade80 : 0xef4444).fillRect(x, y, Math.ceil(w * pct), 2);
+      if (u.icons) u.icons.setText(icons).setPosition(u.sprite.x, y - 1);
     }
   }
 
@@ -373,9 +517,14 @@ export default class WaveRunScene extends Phaser.Scene {
     const { cursor, sim, done, mods } = this.cur;
     const local = this.estTick() - cursor.tick;
     let unsyncedGold = 0;
+    let unsyncedWeapons = 0;
+    let unsyncedArmors = 0;
     let lastCleared = this.view.credited;
     for (const [w, l] of this.clearedLocal) {
-      if (w > this.view.credited) unsyncedGold += l.gold;
+      if (w > this.view.credited) {
+        unsyncedGold += l.gold;
+        l.items.forEach((it) => { if (it.slot === 'weapon') unsyncedWeapons += 1; else unsyncedArmors += 1; });
+      }
       if (w > lastCleared) lastCleared = w;
     }
     const info = waveInfo(cursor.wave);
@@ -387,26 +536,43 @@ export default class WaveRunScene extends Phaser.Scene {
       mapName: info.map.name,
       mapIndex: info.mapIndex,
       cycle: info.cycle,
+      nightmare: info.nightmare,
       waveInMap: info.waveInMap,
       isMiniBoss: info.isMiniBoss,
       isMapBoss: info.isMapBoss,
       lastCleared,
       unsyncedGold,
+      unsyncedWeapons,
+      unsyncedArmors,
       heroes: this.heroSprites.map((h, i) => {
         const member = this.view.team[i];
         const cd = skillCdTicks(member.class, mods.cdReduce);
         const last = this.cur.lastCast.get(h.key) ?? -cd * (1 - SKILL_FIRST_CAST);
+        const s = member.stats;
+        // Stats in use this Run, buffs included (UI 2.8).
+        const live = {
+          atk: Math.round(s.atk * (1 + mods.atkPct / 100)),
+          def: Math.round(s.def * (1 + mods.defPct / 100)),
+          spd: Math.round(s.spd * (1 + mods.spdPct / 100)),
+          crit: s.crit + mods.crit,
+          critDmg: s.critDmg,
+        };
         return {
           uid: member.uid,
           heroId: member.heroId,
           plus: member.plus,
+          level: member.level,
+          cls: member.class,
           hp: h.hp,
           maxHp: h.maxHp,
+          stats: live,
+          buffed: { atk: mods.atkPct > 0, def: mods.defPct > 0, spd: mods.spdPct > 0, crit: mods.crit > 0 },
           skill: Math.max(0, Math.min(1, (local - last) / cd)),
           revived: (this.revived.get(i) ?? 0) > nowMs,
         };
       }),
       speed: this.speedFactor(),
+      paused: Boolean(this.view.paused),
       defeated: done && !sim.cleared,
     });
   }

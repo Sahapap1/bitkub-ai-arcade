@@ -1,19 +1,20 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRng } from '@pwd/shared/utils';
-import { TICK_MS, PITY_LIMIT, DEFEAT_SCREEN_MS, BAG_START_SLOTS, ITEM_GOLD_VALUE } from '@pwd/shared/constants';
+import { TICK_MS, PITY_LIMIT, DEFEAT_SCREEN_MS, AUTO_RESTART_MS, BAG_START_SLOTS, ITEM_GOLD_VALUE, SUMMON_RATES } from '@pwd/shared/constants';
 import {
   waveInfo, enemyMultiplier, simulateWave, createPlayer, startRun, changeRunSpeed, runTickAt, timeAtTick,
   summon, enhanceHero, enhanceItem, equipItem, autoEquip, setTeam, setAuto, playerView, newHero, rollSummon,
-  teamSlotsFor, unlockedCheckpoints, waveRewards, applyRegen, GameError, heroStats, syncPlayer, pickBuff,
-  rollBuffChoices, activeBuffIds, buffMods, advanceRun, createRun, itemStats,
+  nextTeamSlot, buyTeamSlot, unlockedCheckpoints, waveRewards, applyRegen, GameError, heroStats, syncPlayer, pickBuff,
+  rollBuffChoices, activeBuffIds, buffMods, advanceRun, createRun, itemStats, autoPickBuff, heldBuffs,
+  pausePlayerRun, resumePlayerRun, resurrectionCharges, RANGE,
 } from '../index.js';
 
 const T0 = 1_700_000_000_000;
 const HOUR = 60 * 60 * 1000;
 const fresh = () => createPlayer({ id: 'p1', name: 'Tester', now: T0 });
-/** A player kept "online" by polling every 10 s, like an open browser tab. */
-function playOnline(p, from, to, step = 10_000) {
+/** A player kept "online" by a heartbeat every 4 s, like an open browser tab (GDD v4.1 9). */
+function playOnline(p, from, to, step = 4_000) {
   for (let t = from; t <= to; t += step) syncPlayer(p, t);
   return syncPlayer(p, to);
 }
@@ -43,11 +44,11 @@ test('combat is deterministic for the same seed and has no time limit', () => {
   assert.equal(r.cleared, false);
 });
 
-test('HP carries over between waves; Map Boss revives the fallen at 25%', () => {
+test('HP carries over between waves; the fallen stay down even after a Map Boss (v4.0)', () => {
   const team = [{ stats: { hp: 100 } }, { stats: { hp: 200 } }];
   assert.deepEqual(applyRegen(team, [{ hp: 50 }, { hp: 199 }], 1), [{ hp: 55 }, { hp: 200 }]);
   assert.deepEqual(applyRegen(team, [{ hp: 0 }, { hp: 10 }], 10), [{ hp: 0 }, { hp: 40 }]);
-  assert.deepEqual(applyRegen(team, [{ hp: 0 }, { hp: 10 }], 50), [{ hp: 25 }, { hp: 80 }]);
+  assert.deepEqual(applyRegen(team, [{ hp: 0 }, { hp: 10 }], 50), [{ hp: 0 }, { hp: 80 }]);
   assert.deepEqual(applyRegen(team, [{ hp: 50 }, { hp: 100 }], 1, 2), [{ hp: 57 }, { hp: 114 }], 'regen buff adds +2%');
 });
 
@@ -62,16 +63,17 @@ test('loot goes into the account as waves finish, without ending the Run', () =>
   assert.ok(p.run && !p.run.ended);
 });
 
-test('team wiped → 1 s defeat → back to Wave 1; AUTO on keeps playing', () => {
+test('team wiped → AUTO on restarts at Wave 1 two seconds later', () => {
   const p = fresh();
   startRun(p, { startWave: 1 }, { now: T0, seed: 3, runId: 'r1' });
   changeRunSpeed(p, 3, T0);
   const end = T0 + 3 * HOUR;
   // Find the first wipe while online.
   let t = T0;
-  while (p.run.id === 'r1' && t < end) { t += 10_000; syncPlayer(p, t); }
+  while (p.run.id === 'r1' && t < end) { t += 4_000; syncPlayer(p, t); }
   assert.notEqual(p.run.id, 'r1', 'a new Run started automatically');
   assert.equal(p.run.startWave, 1);
+  assert.equal(p.run.timing.startedAt, p.lastDefeat.at + AUTO_RESTART_MS, 'restart 2 s after the wipe');
   assert.equal(p.run.buffs.length, 0, 'buffs are lost');
   assert.equal(p.run.timing.segments[0].speed, 3, 'speed carries over');
   assert.ok(p.lastDefeat && p.lastDefeat.reason === 'wiped' && p.lastDefeat.reachedWave > 1);
@@ -83,7 +85,7 @@ test('AUTO off: after the defeat screen the team waits for PLAY', () => {
   startRun(p, { startWave: 1 }, { now: T0, seed: 3, runId: 'r1' });
   changeRunSpeed(p, 3, T0);
   let t = T0;
-  while (p.run && t < T0 + 3 * HOUR) { t += 10_000; syncPlayer(p, t); }
+  while (p.run && t < T0 + 3 * HOUR) { t += 4_000; syncPlayer(p, t); }
   assert.equal(p.run, null);
   const wipeAt = p.lastDefeat.at;
   assert.ok(t >= wipeAt + DEFEAT_SCREEN_MS);
@@ -91,14 +93,28 @@ test('AUTO off: after the defeat screen the team waits for PLAY', () => {
   assert.equal(p.run.id, 'r2');
 });
 
-test('offline: no idle cap, one Run; AUTO restarts when the player is back', () => {
+test('no offline play: a lost heartbeat or a hidden tab pauses the Run where it is (v4.1)', () => {
   const p = fresh();
   startRun(p, { startWave: 1 }, { now: T0, seed: 3, runId: 'r1' });
-  syncPlayer(p, T0 + 12 * HOUR); // away for 12 h
-  assert.notEqual(p.run.id, 'r1', 'back with AUTO on → a fresh Run from now');
-  assert.equal(p.run.timing.startedAt, T0 + 12 * HOUR);
-  assert.equal(p.stats.defeats, 1, 'only one Run happened offline');
-  assert.ok(p.lastAway && p.lastAway.gold > 0, 'away summary');
+  playOnline(p, T0, T0 + 20_000);
+  const gold = p.gold;
+  syncPlayer(p, T0 + 12 * HOUR); // away for 12 h without a heartbeat
+  assert.equal(p.run.id, 'r1', 'same Run');
+  assert.ok(p.run.paused, 'paused');
+  assert.equal(p.run.paused.at, T0 + 20_000 + 5_000, 'paused 5 s after the last heartbeat');
+  assert.ok(p.gold - gold < 500, 'nothing earned while away');
+  const wave = p.run.paused.wave;
+  resumePlayerRun(p, T0 + 12 * HOUR);
+  assert.equal(p.run.paused, null);
+  playOnline(p, T0 + 12 * HOUR, T0 + 12 * HOUR + 4_000);
+  assert.ok(p.run.cursor.wave >= wave, 'goes on from the same wave');
+  // Hidden tab: pauses at once; speed changes wait until it resumes.
+  pausePlayerRun(p, T0 + 13 * HOUR);
+  const tick = runTickAt(p.run, T0 + 13 * HOUR);
+  changeRunSpeed(p, 3, T0 + 13 * HOUR + 1000);
+  assert.equal(runTickAt(p.run, T0 + 14 * HOUR), tick, 'frozen');
+  resumePlayerRun(p, T0 + 14 * HOUR);
+  assert.equal(runTickAt(p.run, T0 + 14 * HOUR + 1000), tick + 30, 'resumes at x3');
 });
 
 test('time ↔ tick conversion honours speed changes', () => {
@@ -112,8 +128,8 @@ test('time ↔ tick conversion honours speed changes', () => {
 
 test('Run Buff: offered every 12 waves, pick/skip, max 8 with replace, gone after a wipe', () => {
   const choices = rollBuffChoices(5, 12, []);
-  assert.equal(choices.length, 3);
-  assert.equal(new Set(choices).size, 3);
+  assert.equal(choices.length, 2, 'v4.0: 2 choices');
+  assert.equal(new Set(choices).size, 2);
   assert.ok(!rollBuffChoices(5, 12, choices).some((c) => choices.includes(c)), 'held buffs are not offered again');
 
   const team = createPlayer({ id: 'x', name: 'x', now: 0 });
@@ -167,12 +183,28 @@ test('a buff offer opens when wave 12 starts', () => {
   assert.ok(run.offer === null || run.offer.wave % 12 === 0);
 });
 
-test('checkpoints and team slots unlock by Best Wave', () => {
+test('team slots 3 → 8 need Best Wave and Gold, bought in order (v3.3 prices)', () => {
+  const p = fresh();
+  assert.equal(p.teamSlots, 3);
+  assert.deepEqual(nextTeamSlot(3), { slots: 4, wave: 50, cost: 150_000 });
+  assert.equal(nextTeamSlot(8), null);
+  p.gold = 10_000_000;
+  assert.throws(() => buyTeamSlot(p), /Best Wave 50/);
+  p.bestWave = 49;
+  assert.throws(() => buyTeamSlot(p), /Best Wave 50/);
+  p.bestWave = 120;
+  buyTeamSlot(p);
+  buyTeamSlot(p);
+  assert.equal(p.teamSlots, 5);
+  assert.equal(p.gold, 10_000_000 - 150_000 - 300_000);
+  assert.throws(() => buyTeamSlot(p), /Best Wave 150/);
+  p.bestWave = 1000; p.gold = 100;
+  assert.throws(() => buyTeamSlot(p), /Gold ไม่พอ/);
+});
+
+test('checkpoints unlock by Best Wave', () => {
   assert.deepEqual(unlockedCheckpoints(0), [1]);
   assert.deepEqual(unlockedCheckpoints(120), [1, 51, 101]);
-  assert.equal(teamSlotsFor(49), 3);
-  assert.equal(teamSlotsFor(50), 4);
-  assert.equal(teamSlotsFor(1500), 12);
   const p = fresh();
   assert.throws(() => startRun(p, { startWave: 51 }, { now: T0, seed: 1, runId: 'r' }), /ยังไม่ปลดล็อก/);
   p.bestWave = 60;
@@ -252,4 +284,53 @@ test('Bag: 50 slots; when full, new items turn into Gold', () => {
   playOnline(p, T0, T0 + 20 * 60_000);
   assert.equal(p.items.length, BAG_START_SLOTS, 'never above capacity');
   if (p.stats.itemsToGold) assert.ok(p.gold - gold0 >= ITEM_GOLD_VALUE.common);
+});
+
+test('AUTO picks buffs by the Balance rule (v4.0)', () => {
+  const run = createRun({ id: 'r', team: [], startWave: 1, seed: 1, now: 0, auto: true });
+  run.offer = { wave: 12, choices: ['gold_c', 'atk_c'] };
+  assert.equal(autoPickBuff(run, 12), 'atk_c', 'tie on count → category order: attack first');
+  run.offer = { wave: 24, choices: ['atk_u', 'def_c'] };
+  assert.equal(autoPickBuff(run, 24), 'def_c', 'fewest held category first');
+  run.offer = { wave: 36, choices: ['spd_c', 'regen_u'] };
+  assert.equal(autoPickBuff(run, 36), 'regen_u', 'tie on count → Uncommon first');
+  for (const [w, id] of [[48, 'spd_c'], [60, 'gold_c'], [72, 'atk_u'], [84, 'def_u'], [96, 'spd_u']]) {
+    run.offer = { wave: w, choices: [id] };
+    autoPickBuff(run, w);
+  }
+  assert.equal(heldBuffs(run.buffs).length, 8);
+  run.offer = { wave: 108, choices: ['drop_u'] };
+  autoPickBuff(run, 108);
+  const held = heldBuffs(run.buffs).map((b) => b.id);
+  assert.equal(held.length, 8);
+  assert.ok(held.includes('drop_u') && !held.includes('atk_c'), 'replaced the Common of the most repeated category');
+  // In a real Run with AUTO on, no offer stays open.
+  const p = fresh();
+  p.heroes.forEach((h) => { h.level = 30; });
+  const r = startRun(p, { startWave: 1 }, { now: T0, seed: 11, runId: 'r' });
+  advanceRun(r, 1_000_000);
+  assert.equal(r.offer, null);
+  assert.ok(r.autoPicks.length > 0 && r.buffs.length > 0);
+});
+
+test('Resurrection: only Legendary+ Healers, raises the latest fallen ally (v4.1)', () => {
+  assert.equal(resurrectionCharges({ class: 'healer', heroId: 'apprentice_cleric' }), 0);
+  assert.equal(resurrectionCharges({ class: 'healer', heroId: 'celestial_oracle' }), 1);
+  assert.equal(resurrectionCharges({ class: 'healer', heroId: 'phoenix_saint' }), 2);
+  const p = fresh();
+  const oracle = newHero('celestial_oracle', T0);
+  p.heroes.push(oracle);
+  p.teamSlots = 4;
+  setTeam(p, [...p.team, oracle.uid]);
+  const run = startRun(p, { startWave: 1 }, { now: T0, seed: 5, runId: 'r' });
+  const team = run.team.map((h) => (h.class === 'healer' ? h : { ...h, stats: { ...h.stats, def: 0, hp: 40 } }));
+  const state = team.map((h) => ({ hp: h.stats.hp, res: resurrectionCharges(h), died: 0 }));
+  const r = simulateWave({ team, teamState: state, wave: 30, seed: 5, record: true });
+  const raised = r.events.filter((e) => e.skill === 'resurrect' && e.type === 'skill');
+  assert.equal(raised.length, 1, 'once per Run for Legendary');
+  assert.ok(raised[0].hits[0].revive && raised[0].hits[0].hp === Math.round(40 * 0.25));
+  const healerIdx = team.findIndex((h) => h.heroId === 'celestial_oracle');
+  assert.equal(r.teamState[healerIdx].res, 0, 'charge used and carried to the next wave');
+  assert.deepEqual([RANGE.archer, RANGE.mage, RANGE.healer], [207, 162, 150], 'v4.0 ranges');
+  assert.equal(SUMMON_RATES.common, 0.55);
 });

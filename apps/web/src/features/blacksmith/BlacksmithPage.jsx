@@ -1,12 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
 import { RARITIES, RARITY_COLOR, RARITY_LABEL, ENHANCE_SUCCESS, MAX_PLUS, heroEnhanceGold, itemEnhanceGold, ITEM_SLOTS } from '@pwd/shared/constants';
-import { getHeroDef, itemName, itemIcon, itemStats, canUseWeapon, WEAPON_KINDS, heroStats, SLOT_LABEL } from '@pwd/game-rules';
+import { getHeroDef, itemName, itemIcon, itemStats, heroStats, SLOT_LABEL } from '@pwd/game-rules';
 import { usePlayer } from '../../state/PlayerContext.jsx';
 import { api } from '../../services/api.js';
-import { Button, Panel, HeroPortrait, Currency, Confirm } from '../../components/ui.jsx';
-import { heroImage } from '../../game/sprites/pixelArt.js';
+import { Button, Panel, HeroPortrait, Currency, Confirm, PixelIcon } from '../../components/ui.jsx';
 
-const TABS = [['hero', 'ตีบวกฮีโร่'], ['item', 'ตีบวกไอเทม'], ['equip', 'สวมใส่ไอเทม']];
+const TABS = [['hero', 'ตีบวกฮีโร่'], ['item', 'ตีบวกไอเทม'], ['slots', 'ขยายช่องทีม']];
 const pct = (p) => `${Math.round((ENHANCE_SUCCESS[p] ?? 0) * 100)}%`;
 const statText = (s) => Object.entries(s).map(([k, v]) => `${k.toUpperCase()} +${v}`).join(' · ');
 const rank = (r) => RARITIES.indexOf(r);
@@ -17,7 +16,7 @@ function Outcome({ outcome }) {
   return (
     <div key={outcome.id} className="absolute inset-0 z-20 flex items-center justify-center pointer-events-none">
       <div className={`font-pixel text-5xl animate-pop drop-shadow-[4px_4px_0_#000] ${outcome.success ? 'text-amber-300' : 'text-slate-400 animate-shake'}`}>
-        {outcome.success ? `SUCCESS! +${outcome.plus}` : 'ล้มเหลว'}
+        {outcome.slot ? `ช่องที่ ${outcome.slot} ปลดล็อก!` : outcome.success ? `SUCCESS! +${outcome.plus}` : 'ล้มเหลว'}
       </div>
     </div>
   );
@@ -147,97 +146,56 @@ function ItemEnhance({ player, act, initialUid, setOutcome }) {
   );
 }
 
-function Equip({ player, act, initialSlot }) {
-  const [scope, setScope] = useState('team');
-  const heroes = useMemo(() => [...player.heroes].filter((h) => scope === 'all' || h.inTeam).sort((a, b) => Number(b.inTeam) - Number(a.inTeam) || b.power - a.power), [player.heroes, scope]);
-  const [uid, setUid] = useState(player.team[0]);
-  const [slot, setSlot] = useState(initialSlot ?? 'weapon');
-  const [usableOnly, setUsableOnly] = useState(true);
-  const [move, setMove] = useState(null); // { item, from }
-  const hero = player.heroes.find((h) => h.uid === uid) ?? heroes[0];
-  const cls = getHeroDef(hero.heroId).class;
-  const items = new Map(player.items.map((i) => [i.uid, i]));
-  const owner = (itemUid) => player.heroes.find((h) => h.equip[slot] === itemUid);
-  const inv = player.items.filter((i) => i.slot === slot && (!usableOnly || slot !== 'weapon' || canUseWeapon(cls, i.kind)))
-    .sort((a, b) => rank(b.rarity) - rank(a.rarity) || b.plus - a.plus);
-  const powerWith = (itemUid) => heroStats({ ...hero, equip: { ...hero.equip, [slot]: itemUid } }, items);
-
-  const equip = (it) => {
-    const o = owner(it.uid);
-    if (o && o.uid !== hero.uid) setMove({ item: it, from: o });
-    else act(() => api.equip(hero.uid, slot, it.uid));
+/** Expand team slots (UI 8.3, v3.1/v3.3): Best Wave + Gold, one slot at a time, confirm before paying. */
+function TeamSlots({ player, act, open, setOutcome }) {
+  const [confirm, setConfirm] = useState(false);
+  const next = player.nextSlot;
+  const waveOk = next && player.bestWave >= next.wave;
+  const goldOk = next && player.gold >= next.cost;
+  const buy = async () => {
+    setConfirm(false);
+    const data = await act(() => api.buyTeamSlot());
+    if (data) setOutcome({ success: true, slot: data.slots ?? next.slots, id: Math.random() });
   };
-
   return (
-    <div className="flex gap-3 h-full min-h-0">
-      <Panel className="w-[170px] shrink-0 p-2 flex flex-col min-h-0">
-        <div className="flex mb-2">
-          <Button size="sm" color={scope === 'team' ? 'brick' : 'dark'} onClick={() => setScope('team')}>ทีม</Button>
-          <Button size="sm" color={scope === 'all' ? 'brick' : 'dark'} onClick={() => setScope('all')}>ทั้งหมด</Button>
-        </div>
-        <div className="flex-1 overflow-auto scroll-thin flex flex-wrap gap-1.5 content-start">
-          {heroes.map((h) => <HeroPortrait key={h.uid} heroId={h.heroId} size={46} plus={h.plus} selected={h.uid === hero.uid} onClick={() => setUid(h.uid)} />)}
-        </div>
-      </Panel>
-      <Panel className="w-[260px] shrink-0 p-3 flex flex-col gap-2">
-        <div className="flex items-center gap-2">
-          <img src={heroImage(hero.heroId)} alt="" className="pixelated w-16 h-16" />
-          <div><div className="font-pixel text-sm">{getHeroDef(hero.heroId).name}</div><div className="text-[11px] text-slate-400">อาวุธที่ใช้ได้: {Object.entries(WEAPON_KINDS).filter(([k]) => canUseWeapon(cls, k)).map(([, v]) => v.label).join(', ')}</div></div>
-        </div>
-        {ITEM_SLOTS.map((s) => {
-          const it = items.get(hero.equip[s]);
+    <div className="h-full flex flex-col items-center gap-4 p-2 overflow-auto scroll-thin">
+      <div className="flex gap-6 text-sm">
+        <span>ช่องทีมปัจจุบัน: <span className="font-pixel text-amber-300">{player.teamSlots} / 8</span></span>
+        <span>Best Wave: <span className="font-pixel text-amber-300">{player.bestWave}</span></span>
+      </div>
+      <div className="flex gap-2">
+        {player.slotUnlocks.map((u) => {
+          const have = u.slots <= player.teamSlots;
+          const isNext = next?.slots === u.slots;
           return (
-            <button key={s} type="button" onClick={() => setSlot(s)} className={`text-left p-2 bg-black/40 border-2 ${slot === s ? 'border-amber-300' : 'border-line'}`}>
-              <div className="font-pixel text-[10px] text-slate-400">{s === 'weapon' ? '⚔' : '🛡'} {SLOT_LABEL[s]}</div>
-              {it ? <div className="text-xs" style={{ color: RARITY_COLOR[it.rarity] }}>{itemIcon(it)} {itemName(it)} {it.plus > 0 && `+${it.plus}`}</div> : <div className="text-xs text-slate-600">— ว่าง —</div>}
-            </button>
+            <div key={u.slots} title={have ? 'มีแล้ว' : `Best Wave ${u.wave} · ${u.cost.toLocaleString()} Gold`}
+              className={`w-16 h-16 border-3 flex flex-col items-center justify-center font-pixel text-sm ${have ? 'bg-emerald-700/60 border-emerald-400' : isNext ? 'bg-amber-500/20 border-amber-300 animate-pulse' : 'bg-black/50 border-slate-700 text-slate-500'}`}>
+              {have ? '✅' : isNext ? '' : <PixelIcon name="lock" size={14} />}<span>{u.slots}</span>
+            </div>
           );
         })}
-        <div className="text-xs text-slate-300">ATK <span className="font-pixel">{hero.stats.atk}</span> · HP <span className="font-pixel">{hero.stats.hp}</span> · Power <span className="font-pixel text-amber-300">{hero.power}</span></div>
-        {hero.inRun && <p className="text-[11px] text-amber-300">ⓘ ฮีโร่ตัวนี้กำลังสู้ — จะมีผลใน Run ถัดไป</p>}
-        <div className="flex flex-col gap-1.5 mt-auto">
-          <div className="flex gap-1.5">
-            <Button size="sm" color="dark" className="flex-1" onClick={() => ITEM_SLOTS.forEach((s) => hero.equip[s] && act(() => api.equip(hero.uid, s, null)))}>ถอดทั้งหมด</Button>
-            <Button size="sm" color="green" className="flex-1" onClick={() => act(() => api.autoEquip([hero.uid]))}>ใส่อัตโนมัติ</Button>
-          </div>
-          <Button size="sm" color="blue" onClick={() => act(() => api.autoEquip(player.team))}>ใส่อัตโนมัติทั้งทีม</Button>
-        </div>
-      </Panel>
-      <Panel className="flex-1 p-2 flex flex-col min-h-0">
-        <div className="flex gap-1 mb-2 items-center">
-          {ITEM_SLOTS.map((s) => <Button key={s} size="sm" color={slot === s ? 'brick' : 'dark'} onClick={() => setSlot(s)}>{SLOT_LABEL[s]}</Button>)}
-          <label className="ml-auto text-xs flex items-center gap-1"><input type="checkbox" checked={usableOnly} onChange={(e) => setUsableOnly(e.target.checked)} />ใช้ได้เท่านั้น</label>
-        </div>
-        <div className="flex-1 overflow-auto scroll-thin grid grid-cols-2 gap-1.5 content-start">
-          {inv.map((it) => {
-            const usable = slot !== 'weapon' || canUseWeapon(cls, it.kind);
-            const o = owner(it.uid);
-            const mine = o?.uid === hero.uid;
-            const delta = powerWith(it.uid).atk - hero.stats.atk + (powerWith(it.uid).hp - hero.stats.hp) / 10;
-            return (
-              <button key={it.uid} type="button" disabled={!usable || mine} onClick={() => equip(it)}
-                title={`ATK ${hero.stats.atk} → ${powerWith(it.uid).atk} · HP ${hero.stats.hp} → ${powerWith(it.uid).hp}`}
-                className={`text-left text-xs p-1.5 bg-black/40 border-2 hover:border-white disabled:opacity-40 disabled:hover:border-transparent ${mine ? 'border-amber-300' : 'border-transparent'}`} style={{ color: RARITY_COLOR[it.rarity] }}>
-                {itemIcon(it)} {itemName(it)} {it.plus > 0 && <span className="text-amber-300">+{it.plus}</span>} {!usable && '🚫'}
-                <span className="block text-[10px] text-slate-400">{statText(itemStats(it))}</span>
-                {usable && !mine && <span className={`block text-[10px] ${delta >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>{delta >= 0 ? '▲ ดีขึ้น' : '▼ แย่ลง'}</span>}
-                {o && !mine && <span className="block text-[10px] text-slate-500">ใส่อยู่: {getHeroDef(o.heroId).name}</span>}
-              </button>
-            );
-          })}
-          {!inv.length && <p className="text-sm text-slate-500 p-3 col-span-full">ยังไม่มี{SLOT_LABEL[slot]}ที่ใช้ได้ — ไอเทมดรอปจากการสู้</p>}
-        </div>
-      </Panel>
-      <Confirm open={Boolean(move)} title="ย้ายไอเทม?" okLabel="ย้าย" okColor="brick"
-        onOk={() => { act(() => api.equip(hero.uid, slot, move.item.uid)); setMove(null); }} onCancel={() => setMove(null)}>
-        {move && <p>ย้าย {itemName(move.item)} จาก {getHeroDef(move.from.heroId).name} ใช่ไหม</p>}
+      </div>
+      {next ? (
+        <Panel className="w-full max-w-md p-4 flex flex-col gap-2">
+          <div className="font-pixel text-lg text-amber-300">ช่องที่ {next.slots}</div>
+          <div className="flex justify-between text-sm"><span>{waveOk ? '✅' : '❌'} Best Wave ถึง {next.wave}</span><span className="text-slate-400">(ตอนนี้ {player.bestWave})</span></div>
+          <div className="flex justify-between text-sm"><span>{goldOk ? '✅' : '❌'} <Currency icon="gold" value={next.cost} className="text-amber-300" /></span><span className="text-slate-400">(มี {player.gold.toLocaleString()})</span></div>
+          <Button color="brick" size="lg" disabled={!waveOk || !goldOk} onClick={() => setConfirm(true)}>🔨 ปลดล็อกช่องที่ {next.slots}</Button>
+          {!waveOk && <p className="text-xs text-rose-300 text-center">ต้องถึง Wave {next.wave}</p>}
+          {waveOk && !goldOk && <Button size="sm" color="gold" onClick={() => open('market', { tab: 'topup' })}>Gold ไม่พอ — เติม Gold</Button>}
+          <p className="text-[11px] text-slate-400">ซื้อแล้วช่องใหม่ปลดล็อกทันที · ใส่ฮีโร่ได้เลย มีผลใน Run ถัดไป</p>
+        </Panel>
+      ) : <p className="text-emerald-300 font-pixel">ช่องทีมครบ 8 ช่องแล้ว</p>}
+      <Confirm open={confirm} title={`ปลดล็อกช่องทีมที่ ${next?.slots}?`} okLabel="จ่ายและปลดล็อก" okColor="brick" onOk={buy} onCancel={() => setConfirm(false)}>
+        <p>จ่าย <span className="font-pixel text-amber-300">{next?.cost.toLocaleString()} Gold</span> เพื่อปลดล็อกช่องทีมที่ {next?.slots}</p>
+        <p className="text-xs text-slate-400">Gold คงเหลือหลังจ่าย: {(player.gold - (next?.cost ?? 0)).toLocaleString()}</p>
       </Confirm>
     </div>
   );
 }
 
-/** Blacksmith (UI 8): hero enhance, item enhance (Gold only), equip — only here. */
-export default function BlacksmithWindow({ arg }) {
+/** Blacksmith (UI 8): hero enhance, item enhance (Gold only), expand team slots. Gear moved to Heroes. */
+export default function BlacksmithWindow({ arg, open }) {
   const { player, act } = usePlayer();
   const [tab, setTab] = useState(arg?.tab ?? 'hero');
   const [outcome, setOutcome] = useState(null);
@@ -255,7 +213,7 @@ export default function BlacksmithWindow({ arg }) {
       <div className="flex-1 min-h-0 p-3">
         {tab === 'hero' && <HeroEnhance player={player} act={act} initialUid={arg?.uid} setOutcome={setOutcome} />}
         {tab === 'item' && <ItemEnhance player={player} act={act} initialUid={arg?.uid} setOutcome={setOutcome} />}
-        {tab === 'equip' && <Equip player={player} act={act} initialSlot={arg?.itemSlot} />}
+        {tab === 'slots' && <TeamSlots player={player} act={act} open={open} setOutcome={setOutcome} />}
       </div>
       <Outcome outcome={outcome} />
     </div>

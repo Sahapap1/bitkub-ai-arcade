@@ -1,12 +1,8 @@
 import { TEAM_SLOT_UNLOCKS, WAVES_PER_MAP, WAVES_PER_CYCLE, LEVEL_CAP } from '@pwd/shared/constants';
 
-export function teamSlotsFor(bestWave) {
-  return TEAM_SLOT_UNLOCKS.filter((u) => bestWave >= u.wave).at(-1).slots;
-}
-
-/** Next team slot and the Best Wave it needs, or null at 12. */
-export function nextSlotUnlock(bestWave) {
-  return TEAM_SLOT_UNLOCKS.find((u) => bestWave < u.wave) ?? null;
+/** The next team slot to buy, with its Best Wave and Gold price, or null when the team has 8 (GDD 4.6). */
+export function nextTeamSlot(teamSlots) {
+  return TEAM_SLOT_UNLOCKS.find((u) => u.slots === teamSlots + 1) ?? null;
 }
 
 /** Checkpoints = first wave of every map whose previous Map Boss was beaten (GDD 4.4). */

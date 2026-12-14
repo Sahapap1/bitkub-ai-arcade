@@ -1,4 +1,4 @@
-import { BUFF_EVERY, BUFF_CHOICES, BUFF_MAX, BUFF_UNCOMMON_CHANCE } from '@pwd/shared/constants';
+import { BUFF_EVERY, BUFF_CHOICES, BUFF_MAX, BUFF_UNCOMMON_CHANCE, BUFF_CATEGORY_ORDER } from '@pwd/shared/constants';
 import { createRng, hashSeed } from '@pwd/shared/utils';
 import { BUFFS, getBuff, buffMods } from '../data/buffs.js';
 import { fail } from './errors.js';
@@ -7,7 +7,7 @@ import { fail } from './errors.js';
 export const isBuffWave = (wave) => wave % BUFF_EVERY === 0;
 
 /**
- * 3 different buffs for the choice at `wave`, deterministic per (run seed, wave).
+ * 2 different buffs (v4.0) for the choice at `wave`, deterministic per (run seed, wave).
  * Buffs already held are not offered (❓ GDD 4.8: stacking is undecided, so none for now).
  */
 export function rollBuffChoices(seed, wave, owned = []) {
@@ -48,4 +48,29 @@ export function chooseBuff(run, { buffId, replace }, fromWave) {
   }
   run.buffs.push({ id: buffId, fromWave });
   return { buffId };
+}
+
+/**
+ * AUTO's Balance pick (GDD v4.0 4.5) on the open offer: the category the team holds least of, ties → Uncommon,
+ * then attack > defense > recovery > speed > reward. With 8 held it replaces a Common from the most
+ * repeated category. Applies the pick (counts from `wave`) and returns its id, or null.
+ */
+export function autoPickBuff(run, wave) {
+  const offer = run.offer;
+  if (!offer?.choices.length) return null;
+  const held = heldBuffs(run.buffs).map((b) => getBuff(b.id));
+  const count = (cat) => held.filter((b) => b.category === cat).length;
+  const rank = (id) => {
+    const b = getBuff(id);
+    return [count(b.category), b.rarity === 'uncommon' ? 0 : 1, BUFF_CATEGORY_ORDER.indexOf(b.category)];
+  };
+  const cmp = (a, b) => { const x = rank(a); const y = rank(b); for (let i = 0; i < 3; i += 1) if (x[i] !== y[i]) return x[i] - y[i]; return 0; };
+  const pick = [...offer.choices].sort(cmp)[0];
+  let replace;
+  if (held.length >= BUFF_MAX) {
+    const score = (b, i) => [-count(b.category), b.rarity === 'common' ? 0 : 1, i];
+    replace = held.map((b, i) => ({ s: score(b, i), i })).sort((a, b) => a.s[0] - b.s[0] || a.s[1] - b.s[1] || a.s[2] - b.s[2])[0].i;
+  }
+  chooseBuff(run, { buffId: pick, replace }, wave);
+  return pick;
 }

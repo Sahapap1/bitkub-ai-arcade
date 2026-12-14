@@ -2,29 +2,18 @@ import { useState } from 'react';
 import { WAVES_PER_MAP, WAVES_PER_CYCLE, RARITY_COLOR } from '@pwd/shared/constants';
 import { MAPS, cycleName, rewardMultiplier, buildWave } from '@pwd/game-rules';
 import { usePlayer } from '../../state/PlayerContext.jsx';
-import { api } from '../../services/api.js';
-import { Button, Panel, PixelIcon, Confirm } from '../../components/ui.jsx';
+import { Button, Panel, PixelIcon } from '../../components/ui.jsx';
 import { monsterImage } from '../../game/sprites/pixelArt.js';
 
 const hex = (c, a = '') => `#${c.toString(16).padStart(6, '0')}${a}`;
 
-/** Dungeon (UI 7): world map and Checkpoint start. Starting ends the current Run and its buffs. */
-export default function DungeonWindow({ close }) {
-  const { player, act } = usePlayer();
+/** Dungeon (UI 7): world map; [เริ่มที่นี่] opens the Checkpoint picker with that map selected (UI 2.12). */
+export default function DungeonWindow({ open }) {
+  const { player } = usePlayer();
   const latest = player.latestCheckpoint;
   const here = player.run ? Math.floor((player.run.current.wave - 1) / WAVES_PER_MAP) * WAVES_PER_MAP + 1 : 1;
   const [cycle, setCycle] = useState(Math.floor((latest - 1) / WAVES_PER_CYCLE));
   const [startWave, setStartWave] = useState(latest);
-  const [confirm, setConfirm] = useState(false);
-  const [busy, setBusy] = useState(false);
-
-  const start = async () => {
-    setConfirm(false);
-    setBusy(true);
-    const ok = await act(() => api.startRun(startWave));
-    setBusy(false);
-    if (ok) close();
-  };
 
   const sel = (startWave - 1) % WAVES_PER_CYCLE;
   const selMap = MAPS[Math.floor(sel / WAVES_PER_MAP)];
@@ -86,13 +75,9 @@ export default function DungeonWindow({ close }) {
           {run && <div className="text-xs text-rose-300">⚠ Run ปัจจุบันจะจบ และบัฟทั้งหมดจะหาย</div>}
         </div>
         <div className="flex-1" />
-        <Button color="orange" size="lg" disabled={busy || !player.team.length} onClick={() => (run ? setConfirm(true) : start())}>▶ เริ่มที่นี่</Button>
+        <Button color="orange" size="lg" disabled={!player.team.length} onClick={() => open('checkpoint', { wave: startWave })}>▶ เริ่มที่นี่</Button>
       </Panel>
 
-      <Confirm open={confirm} title="เริ่มจาก Checkpoint?" okLabel="เริ่มที่นี่" onOk={start} onCancel={() => setConfirm(false)}>
-        <p>Run ปัจจุบัน (Wave {run?.current.wave}) จะจบ{run?.held.length ? ` บัฟ ${run.held.length} ตัวจะหาย` : ''}</p>
-        <p>ทีมจะไปเริ่มที่ Wave {startWave} ด้วย HP เต็ม · ไม่ได้บัฟย้อนหลังของ Wave ที่ข้ามไป</p>
-      </Confirm>
     </div>
   );
 }

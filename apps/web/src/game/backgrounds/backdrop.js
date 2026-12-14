@@ -1,151 +1,65 @@
-// Procedural parallax backdrop per map (UI doc 1.2 / GDD 9.4).
-// Layers are drawn once into canvases that tile horizontally, then scrolled as TileSprites.
-import Phaser from 'phaser';
+// Backdrop per map (Art Design v1): 4 parallax layers that each loop seamlessly, made by the art team with
+// pixelcore (source in art/backdrops-parallax). Nightmare = the same layers tinted dark red + blood moon + fog.
+//
+//   layer   file size   y     rate (vs ground)
+//   sky     640 × 150   0     0.05
+//   far     960 × 150   0     0.25   (transparent)
+//   mid    1280 × 170   0     0.55   (transparent)
+//   ground  640 ×  90   150   1.0
+//
+// The scene scrolls only while the team walks on to the next wave (GDD v4.0 4.2): `update(dt, speed)` moves the
+// world forward, never back. tilePositionX is rounded to whole pixels so nothing shimmers at x1 / x2 / x3.
 import { MAPS } from '@pwd/game-rules';
 import { createRng } from '@pwd/shared/utils';
-import { shade, hex } from '../sprites/pixelArt.js';
 
-export const BASE_W = 480;
-export const BASE_H = 270;
-export const GROUND_Y = 214;
+// Scene base size 640 × 240 (8:3), feet line y 150 (Art Design v1 3).
+export const BASE_W = 640;
+export const BASE_H = 240;
+export const GROUND_Y = 150;
 
-const tone = (c, nightmare) => (nightmare ? shade(c, 0.42) : c);
+const LAYERS = [
+  { name: 'sky', y: 0, rate: 0.05 },
+  { name: 'far', y: 0, rate: 0.25 },
+  { name: 'mid', y: 0, rate: 0.55 },
+  { name: 'ground', y: GROUND_Y, rate: 1 },
+];
+const FILES = import.meta.glob('../../assets/backdrops/layers/*.png', { eager: true, import: 'default' });
+const urlFor = (id, layer) => FILES[`../../assets/backdrops/layers/${id}_${layer}.png`];
+const layerKey = (id, layer) => `bg:${id}:${layer}`;
 
-function layerCanvas(draw, h = BASE_H) {
-  const canvas = document.createElement('canvas');
-  canvas.width = BASE_W;
-  canvas.height = h;
-  const ctx = canvas.getContext('2d');
-  ctx.imageSmoothingEnabled = false;
-  // Draw twice, offset by the width, so the layer tiles without a seam.
-  [-BASE_W, 0, BASE_W].forEach((off) => { ctx.save(); ctx.translate(off, 0); draw(ctx); ctx.restore(); });
-  return canvas;
-}
-
-const fill = (ctx, c) => { ctx.fillStyle = typeof c === 'number' ? hex(c) : c; };
-
-function ridge(ctx, rng, { base, amp, step, color, jag = false }) {
-  fill(ctx, color);
-  let y = base;
-  for (let x = 0; x < BASE_W; x += step) {
-    y = jag ? base - rng() * amp : Math.max(base - amp, Math.min(base, y + (rng() - 0.5) * amp * 0.6));
-    ctx.fillRect(x, Math.round(y), step, BASE_H);
+/** Queue every map's layers on a scene's loader; call from preload(). */
+export function preloadBackdrops(scene) {
+  for (const m of MAPS) {
+    for (const { name } of LAYERS) {
+      const url = urlFor(m.id, name);
+      if (url && !scene.textures.exists(layerKey(m.id, name))) scene.load.image(layerKey(m.id, name), url);
+    }
   }
-}
-
-const SCENERY = {
-  shadow_forest(ctx, rng, m, n, layer) {
-    if (layer === 'far') { ridge(ctx, rng, { base: 150, amp: 40, step: 6, color: tone(m.far, n) }); return; }
-    for (let i = 0; i < 14; i += 1) {
-      const x = Math.floor(rng() * BASE_W);
-      const h = 50 + rng() * 50;
-      fill(ctx, tone(shade(m.mid, 0.7), n)); ctx.fillRect(x + 6, GROUND_Y - 16, 4, 16);
-      fill(ctx, tone(m.mid, n));
-      for (let k = 0; k < 5; k += 1) { const w = 6 + k * 4; ctx.fillRect(x + 8 - w / 2, GROUND_Y - h + k * (h / 6), w, h / 5); }
-    }
-  },
-  crystal_cave(ctx, rng, m, n, layer) {
-    if (layer === 'far') {
-      fill(ctx, tone(m.far, n));
-      for (let x = 0; x < BASE_W; x += 8) ctx.fillRect(x, 0, 8, 10 + rng() * 50);
-      ridge(ctx, rng, { base: 170, amp: 30, step: 8, color: tone(m.far, n) });
-      return;
-    }
-    for (let i = 0; i < 10; i += 1) {
-      const x = Math.floor(rng() * BASE_W);
-      const h = 20 + rng() * 40;
-      fill(ctx, tone(m.accent, n)); ctx.fillRect(x, GROUND_Y - h, 6, h);
-      fill(ctx, tone(shade(m.accent, 1.4), n)); ctx.fillRect(x + 1, GROUND_Y - h + 2, 2, h - 4);
-      fill(ctx, tone(m.mid, n)); ctx.fillRect(x + 7, GROUND_Y - h * 0.6, 5, h * 0.6);
-    }
-  },
-  lost_desert(ctx, rng, m, n, layer) {
-    if (layer === 'far') {
-      ridge(ctx, rng, { base: 170, amp: 20, step: 10, color: tone(m.far, n) });
-      fill(ctx, tone(shade(m.far, 0.8), n));
-      for (let p = 0; p < 2; p += 1) { const x = 80 + p * 220; for (let k = 0; k < 30; k += 1) ctx.fillRect(x - k * 1.6, 110 + k * 2, k * 3.2 + 2, 2); }
-      return;
-    }
-    for (let i = 0; i < 6; i += 1) {
-      const x = Math.floor(rng() * BASE_W);
-      fill(ctx, tone(0x4d7c0f, n)); ctx.fillRect(x, GROUND_Y - 26, 5, 26); ctx.fillRect(x - 5, GROUND_Y - 18, 5, 3); ctx.fillRect(x - 5, GROUND_Y - 24, 3, 6); ctx.fillRect(x + 5, GROUND_Y - 14, 5, 3); ctx.fillRect(x + 8, GROUND_Y - 20, 3, 6);
-    }
-    ridge(ctx, rng, { base: GROUND_Y + 2, amp: 10, step: 12, color: tone(m.mid, n) });
-  },
-  ice_castle(ctx, rng, m, n, layer) {
-    if (layer === 'far') {
-      ridge(ctx, rng, { base: 160, amp: 50, step: 8, color: tone(m.far, n), jag: true });
-      fill(ctx, tone(shade(m.mid, 0.8), n));
-      const cx = 300;
-      [[0, 60], [24, 90], [48, 70], [72, 50]].forEach(([dx, h]) => { ctx.fillRect(cx + dx, 170 - h, 18, h); ctx.fillRect(cx + dx + 4, 160 - h, 10, 10); });
-      return;
-    }
-    for (let i = 0; i < 12; i += 1) {
-      const x = Math.floor(rng() * BASE_W);
-      const h = 16 + rng() * 30;
-      fill(ctx, tone(m.mid, n));
-      for (let k = 0; k < h; k += 2) ctx.fillRect(x - (h - k) / 6, GROUND_Y - k, (h - k) / 3 + 2, 2);
-    }
-  },
-  lava_hell(ctx, rng, m, n, layer) {
-    if (layer === 'far') {
-      ridge(ctx, rng, { base: 165, amp: 40, step: 6, color: tone(m.far, n) });
-      fill(ctx, tone(m.far, n));
-      for (let k = 0; k < 60; k += 1) ctx.fillRect(220 - k * 1.5, 80 + k * 1.5, k * 3 + 10, 2);
-      fill(ctx, tone(m.accent, n)); ctx.fillRect(222, 80, 16, 4); ctx.fillRect(228, 84, 4, 50);
-      return;
-    }
-    for (let i = 0; i < 10; i += 1) {
-      const x = Math.floor(rng() * BASE_W);
-      const h = 12 + rng() * 24;
-      fill(ctx, tone(m.mid, n)); ctx.fillRect(x, GROUND_Y - h, 14, h);
-      fill(ctx, tone(m.accent, n)); ctx.fillRect(x + 3, GROUND_Y - h + 4, 2, h - 6);
-    }
-  },
-};
-
-function groundCanvas(m, n) {
-  return layerCanvas((ctx) => {
-    const rng = createRng(17);
-    fill(ctx, tone(m.ground, n)); ctx.fillRect(0, 0, BASE_W, 60);
-    fill(ctx, tone(shade(m.ground, 1.25), n)); ctx.fillRect(0, 0, BASE_W, 3);
-    fill(ctx, tone(shade(m.ground, 0.75), n));
-    for (let i = 0; i < 70; i += 1) ctx.fillRect(Math.floor(rng() * BASE_W), 6 + Math.floor(rng() * 50), 2 + Math.floor(rng() * 6), 2);
-    if (m.id === 'lava_hell') { fill(ctx, tone(0xf97316, n)); for (let i = 0; i < 8; i += 1) ctx.fillRect(Math.floor(rng() * BASE_W), 20 + Math.floor(rng() * 30), 14, 2); }
-  }, 60);
 }
 
 /**
- * Adds the backdrop to a scene. Returns { update(dt, speed), destroy }.
- * `speed` is in base pixels per second for the ground layer.
+ * Adds the backdrop to a scene. Returns { update(dt, speed), worldX, destroy }.
+ * `speed` is in base pixels per second for the ground layer (≥ 0: the world only moves forward).
  */
 export function createBackdrop(scene, { mapIndex, nightmare = false, quality = 'high' }) {
   const m = MAPS[mapIndex % MAPS.length];
-  const key = (name) => `bg:${m.id}:${nightmare ? 'n' : 'd'}:${name}`;
   const objects = [];
-
-  // Sky gradient
-  const sky = scene.add.graphics();
-  const [top, bottom] = m.sky.map((c) => tone(c, nightmare));
-  for (let i = 0; i < 18; i += 1) {
-    const t = i / 17;
-    const col = Phaser.Display.Color.Interpolate.ColorWithColor(
-      Phaser.Display.Color.ValueToColor(top), Phaser.Display.Color.ValueToColor(bottom), 100, t * 100,
-    );
-    sky.fillStyle(Phaser.Display.Color.GetColor(col.r, col.g, col.b));
-    sky.fillRect(0, i * 15, BASE_W, 15);
+  const layers = LAYERS.map((l) => {
+    const key = layerKey(m.id, l.name);
+    const src = scene.textures.get(key).getSourceImage();
+    const sprite = scene.add.tileSprite(0, l.y, BASE_W, src.height, key).setOrigin(0);
+    if (nightmare) sprite.setTint(0x8c5a62);
+    objects.push(sprite);
+    return { ...l, sprite };
+  });
+  if (nightmare) {
+    // The moon is its own object and does not scroll (Art Design v1 5.4).
+    const moon = scene.add.graphics();
+    moon.fillStyle(0x7f1d1d, 0.25); moon.fillRect(0, 0, BASE_W, BASE_H);
+    moon.fillStyle(0xdc2626, 0.9); moon.fillCircle(560, 40, 15); moon.fillStyle(0x000000, 0.35); moon.fillCircle(554, 36, 14);
+    objects.push(moon);
   }
-  if (nightmare) { sky.fillStyle(0x7f1d1d, 0.25); sky.fillRect(0, 0, BASE_W, BASE_H); sky.fillStyle(0xdc2626, 0.9); sky.fillCircle(400, 46, 16); sky.fillStyle(0x000000, 0.35); sky.fillCircle(394, 42, 15); }
-  objects.push(sky);
-
-  const tex = (name, drawFn, h) => {
-    if (!scene.textures.exists(key(name))) scene.textures.addCanvas(key(name), drawFn ? layerCanvas(drawFn, h) : groundCanvas(m, nightmare));
-    return key(name);
-  };
-  const far = scene.add.tileSprite(0, 0, BASE_W, BASE_H, tex('far', (ctx) => SCENERY[m.id](ctx, createRng(3), m, nightmare, 'far'))).setOrigin(0);
-  const mid = scene.add.tileSprite(0, 0, BASE_W, BASE_H, tex('mid', (ctx) => SCENERY[m.id](ctx, createRng(5), m, nightmare, 'mid'))).setOrigin(0);
-  const ground = scene.add.tileSprite(0, GROUND_Y, BASE_W, 60, tex('ground', null, 60)).setOrigin(0);
-  objects.push(far, mid, ground);
+  let worldX = 0;
 
   // Ambient particles (simple rectangles, no physics)
   const fxKind = nightmare ? 'motes' : m.fx;
@@ -163,22 +77,32 @@ export function createBackdrop(scene, { mapIndex, nightmare = false, quality = '
 
   let fog = null;
   if (nightmare) {
-    fog = scene.add.tileSprite(0, GROUND_Y - 40, BASE_W, 60, tex('fog', (ctx) => {
+    const fogKey = 'bg:fog';
+    if (!scene.textures.exists(fogKey)) {
+      const canvas = document.createElement('canvas');
+      canvas.width = BASE_W; canvas.height = 60;
+      const ctx = canvas.getContext('2d');
       const r = createRng(8);
-      for (let i = 0; i < 40; i += 1) { ctx.fillStyle = `rgba(120,20,40,${0.08 + r() * 0.1})`; ctx.fillRect(r() * BASE_W, r() * 50, 30 + r() * 60, 6 + r() * 8); }
-    }, 60)).setOrigin(0);
+      for (let i = 0; i < 40; i += 1) {
+        ctx.fillStyle = `rgba(120,20,40,${0.08 + r() * 0.1})`;
+        const x = r() * BASE_W; const y = r() * 50; const w = 30 + r() * 60; const h = 6 + r() * 8;
+        ctx.fillRect(x, y, w, h); ctx.fillRect(x - BASE_W, y, w, h);
+      }
+      scene.textures.addCanvas(fogKey, canvas);
+    }
+    fog = scene.add.tileSprite(0, GROUND_Y - 40, BASE_W, 60, fogKey).setOrigin(0);
     objects.push(fog);
   }
 
   let time = 0;
   return {
     objects,
+    get worldX() { return worldX; },
     update(dt, speed = 0) {
       time += dt;
-      const s = speed * dt / 1000;
-      far.tilePositionX += s * 0.15 + dt * 0.002;
-      mid.tilePositionX += s * 0.45;
-      ground.tilePositionX += s;
+      const s = Math.max(0, speed) * dt / 1000;
+      worldX += s;
+      for (const l of layers) l.sprite.tilePositionX = Math.round(worldX * l.rate);
       if (fog) fog.tilePositionX += dt * 0.01 + s * 0.6;
       for (const p of fx) {
         const d = p.data.values;

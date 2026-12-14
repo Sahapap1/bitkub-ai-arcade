@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { teamSchema, settingsSchema } from '@pwd/shared/validation';
 import {
-  playerView, setTeam, markHeroesSeen, markItemsSeen, dismissAway, syncPlayer,
+  playerView, setTeam, markHeroesSeen, markItemsSeen, syncPlayer,
 } from '@pwd/game-rules';
 import { withPlayer } from '../../store/index.js';
 import { asyncHandler, requireAuth, validate } from '../../middleware/index.js';
@@ -24,7 +24,6 @@ router.get('/', asyncHandler((req, res) => reply(res, () => {})));
 router.put('/team', validate(teamSchema), asyncHandler((req, res) => reply(res, (p) => { setTeam(p, req.body.heroUids); })));
 router.post('/seen', asyncHandler((req, res) => reply(res, (p) => { markHeroesSeen(p); })));
 router.post('/items-seen', asyncHandler((req, res) => reply(res, (p) => { markItemsSeen(p); })));
-router.post('/away-seen', asyncHandler((req, res) => reply(res, (p) => { dismissAway(p); })));
 router.put('/settings', validate(settingsSchema), asyncHandler((req, res) => reply(res, (p) => { Object.assign(p.settings, req.body); })));
 
 export { reply };

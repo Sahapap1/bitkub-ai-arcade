@@ -4,7 +4,7 @@ import { BUFF_RARITY_COLOR } from '@pwd/game-rules';
 import { Button, Panel } from '../../components/ui.jsx';
 
 /**
- * Buff Picker (UI 3): 3 cards, pick one or skip. The fight goes on behind it.
+ * Buff Picker (UI 3, v4.0): 2 big cards, pick one or skip (AUTO off only; AUTO on picks by the Balance rule). The fight goes on behind it.
  * With 8 buffs held, a pick asks which held buff to replace (with Cancel).
  */
 export default function BuffPicker({ offer, held, onPick, onSkip, onClose }) {
@@ -35,13 +35,13 @@ export default function BuffPicker({ offer, held, onPick, onSkip, onClose }) {
           </div>
         ) : (
           <>
-            <div className="grid grid-cols-3 gap-3">
+            <div className="grid grid-cols-2 gap-4">
               {offer.choices.map((b) => (
-                <div key={b.id} className="px-panel p-3 flex flex-col items-center gap-2 text-center" style={{ borderColor: BUFF_RARITY_COLOR[b.rarity], boxShadow: `0 0 12px ${BUFF_RARITY_COLOR[b.rarity]}55` }}>
-                  <span className="text-3xl">{b.icon}</span>
-                  <span className="font-pixel text-sm" style={{ color: BUFF_RARITY_COLOR[b.rarity] }}>{b.name}</span>
+                <div key={b.id} className="hov px-panel p-5 flex flex-col items-center gap-2 text-center" style={{ borderColor: BUFF_RARITY_COLOR[b.rarity], boxShadow: `0 0 12px ${BUFF_RARITY_COLOR[b.rarity]}55` }}>
+                  <span className="text-5xl">{b.icon}</span>
+                  <span className="font-pixel text-lg" style={{ color: BUFF_RARITY_COLOR[b.rarity] }}>{b.name}</span>
                   <span className="text-[10px] font-pixel uppercase text-slate-400">{b.rarity}</span>
-                  <span className="text-xs text-slate-200 min-h-8">{b.text}</span>
+                  <span className="text-sm text-slate-200 min-h-10">{b.text}</span>
                   <Button color="green" size="sm" onClick={() => (full ? setReplacing(b.id) : onPick(b.id))}>เลือก</Button>
                 </div>
               ))}

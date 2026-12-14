@@ -5,6 +5,9 @@ import { usePlayer } from '../../state/PlayerContext.jsx';
 import { api } from '../../services/api.js';
 import { Button, Panel, HeroPortrait, RarityTag, Bar, PixelIcon } from '../../components/ui.jsx';
 import { heroImage } from '../../game/sprites/pixelArt.js';
+import GearPanel from './GearPanel.jsx';
+
+const shortGold = (n) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : `${Math.round(n / 1000)}K`);
 
 const STAT_LABEL = [['hp', 'HP'], ['atk', 'ATK'], ['def', 'DEF'], ['spd', 'SPD'], ['crit', 'CRIT %'], ['critDmg', 'CRIT DMG %']];
 const SORTS = {
@@ -13,8 +16,8 @@ const SORTS = {
   level: (a, b) => b.level - a.level || b.plus - a.plus,
 };
 
-/** Hero details (UI 5.2): bonus from +N and items in green; items view-only (changed at the Blacksmith). */
-export function HeroDetail({ hero, player, children }) {
+/** Hero details (UI 5.2): bonus from +N and items in green; gear slots open the Gear panel (UI 5.3). */
+export function HeroDetail({ hero, player, onGear, children }) {
   const def = getHeroDef(hero.heroId);
   const cls = CLASS_INFO[def.class];
   const items = new Map(player.items.map((i) => [i.uid, i]));
@@ -44,10 +47,10 @@ export function HeroDetail({ hero, player, children }) {
         {ITEM_SLOTS.map((slot) => {
           const it = hero.equip[slot] && items.get(hero.equip[slot]);
           return (
-            <div key={slot} className="bg-black/30 border-2 border-line p-1.5 text-[11px] min-h-12" title={it ? Object.entries(itemStats(it)).map(([k, v]) => `${k}+${v}`).join(' ') : ''}>
+            <button type="button" key={slot} onClick={() => onGear?.(slot)} className="text-left bg-black/30 border-2 border-line hover:border-sky-400 p-1.5 text-[11px] min-h-12" title={it ? Object.entries(itemStats(it)).map(([k, v]) => `${k}+${v}`).join(' ') : 'กดเพื่อเปลี่ยน Gear'}>
               <div className="text-slate-500 font-pixel text-[9px]">{SLOT_LABEL[slot]}</div>
               {it ? <div style={{ color: RARITY_COLOR[it.rarity] }}>{itemIcon(it)} {itemName(it)}{it.plus ? ` +${it.plus}` : ''}</div> : <div className="text-slate-600">— ว่าง —</div>}
-            </div>
+            </button>
           );
         })}
       </div>
@@ -59,15 +62,16 @@ export function HeroDetail({ hero, player, children }) {
   );
 }
 
-/** Heroes window (UI 5): list, details, team, Collection Book. */
+/** Heroes window (UI 5): list, details, Gear, team, Collection Book. */
 export default function HeroesWindow({ arg, open }) {
-  const { player, act } = usePlayer();
+  const { player, act, notify } = usePlayer();
   const [tab, setTab] = useState('all');
   const [cls, setCls] = useState('all');
   const [sort, setSort] = useState('rarity');
   const [query, setQuery] = useState('');
   const [book, setBook] = useState(false);
   const [selUid, setSelUid] = useState(arg?.uid ?? player.team[0]);
+  const [gear, setGear] = useState(arg?.gear ? { slot: arg.itemSlot ?? 'weapon' } : null);
   const newOnOpen = useRef(new Set(player.heroes.filter((h) => h.isNew).map((h) => h.uid)));
 
   useEffect(() => {
@@ -90,7 +94,12 @@ export default function HeroesWindow({ arg, open }) {
   const owned = new Set(player.heroes.map((h) => h.heroId));
   const ownedCount = (id) => player.heroes.filter((h) => h.heroId === id).length;
   const setTeam = (uids) => act(() => api.setTeam(uids));
-  const toggleTeam = (h) => (h.inTeam ? setTeam(player.team.filter((u) => u !== h.uid)) : setTeam([...player.team, h.uid]));
+  // UI v4.1 5: [ใส่ทีม] fills the first empty slot; a full team says to remove someone with ✕ first.
+  const toggleTeam = (h) => {
+    if (h.inTeam) return setTeam(player.team.filter((u) => u !== h.uid));
+    if (player.team.length >= player.teamSlots) return notify('ทีมเต็ม — กด ✕ เพื่อถอดก่อน');
+    return setTeam([...player.team, h.uid]);
+  };
 
   return (
     <div className="h-full flex flex-col">
@@ -125,6 +134,9 @@ export default function HeroesWindow({ arg, open }) {
           ))}
         </div>
       ) : (
+        gear && sel ? (
+          <div className="flex-1 min-h-0 p-3"><GearPanel player={player} act={act} hero={sel} initialSlot={gear.slot} onBack={() => setGear(null)} /></div>
+        ) : (
         <div className="flex-1 min-h-0 flex gap-3 p-3">
           <Panel className="flex-1 min-w-0 flex flex-col p-2">
             <div className="flex gap-1 flex-wrap mb-2 items-center">
@@ -159,10 +171,14 @@ export default function HeroesWindow({ arg, open }) {
           </Panel>
           <Panel className="w-[360px] shrink-0 p-3 overflow-auto scroll-thin">
             {sel && (
-              <HeroDetail hero={sel} player={player}>
+              <HeroDetail hero={sel} player={player} onGear={(slot) => setGear({ slot })}>
                 <div className="flex gap-2">
-                  <Button color={sel.inTeam ? 'red' : 'green'} className="flex-1" onClick={() => toggleTeam(sel)} disabled={(!sel.inTeam && player.team.length >= player.teamSlots) || (sel.inTeam && player.team.length === 1)}>
-                    {sel.inTeam ? 'ถอดจากทีม' : player.team.length >= player.teamSlots ? 'ทีมเต็ม' : 'ใส่ทีม'}
+                  <Button color="blue" className="flex-1" onClick={() => setGear({ slot: 'weapon' })}>เปลี่ยน Gear</Button>
+                  <Button color="green" className="flex-1" onClick={() => act(() => api.autoEquip([sel.uid]))}>ใส่อัตโนมัติ</Button>
+                </div>
+                <div className="flex gap-2">
+                  <Button color={sel.inTeam ? 'red' : 'green'} className="flex-1" onClick={() => toggleTeam(sel)} disabled={sel.inTeam && player.team.length === 1}>
+                    {sel.inTeam ? 'ถอดจากทีม' : 'ใส่ทีม'}
                   </Button>
                   <Button color="gold" className="flex-1" disabled={sel.locked} onClick={() => open('market', { tab: 'trade', uid: sel.uid })} title={sel.locked ? 'ถอดออกจากทีมก่อนจึงขายได้' : ''}>ขาย</Button>
                 </div>
@@ -171,20 +187,47 @@ export default function HeroesWindow({ arg, open }) {
             )}
           </Panel>
         </div>
+        )
       )}
 
-      {/* Team bar (UI 5.1) */}
-      <div className="bg-black/60 border-t-3 border-line px-3 py-2 flex items-center gap-1.5">
-        <span className="font-pixel text-xs text-slate-300 mr-1">ทีม {player.team.length}/{player.teamSlots}</span>
-        {Array.from({ length: 12 }, (_, i) => {
-          const uid = player.team[i];
-          const h = uid && player.heroes.find((x) => x.uid === uid);
-          if (h) return <HeroPortrait key={i} heroId={h.heroId} size={40} plus={h.plus} onClick={() => setSelUid(h.uid)} />;
-          if (i < player.teamSlots) return <div key={i} className="w-10 h-10 border-2 border-dashed border-slate-500 bg-black/30" />;
-          const unlock = player.slotUnlocks.find((u) => u.slots === i + 1);
-          return <div key={i} className="w-10 h-10 border-2 border-slate-700 bg-black/50 flex flex-col items-center justify-center" title={`ปลดล็อกที่ Best Wave ${unlock?.wave}`}><PixelIcon name="lock" size={12} /><span className="text-[7px] font-pixel text-slate-500">W{unlock?.wave}</span></div>;
-        })}
-        <span className={`ml-auto text-[11px] ${player.teamPending ? 'text-amber-300' : 'text-slate-400'}`}>ⓘ การเปลี่ยนแปลงมีผล Run ถัดไป{player.teamPending && ' (มีทีมรอเปลี่ยน ⏳)'}</span>
+      {/* Team bar (UI v4.1 5): bigger slots, ✕ removes in one click, locked slots open the Blacksmith. */}
+      <div className="bg-black/60 border-t-3 border-line px-3 py-2">
+        <div className="flex items-center mb-1.5">
+          <span className="font-pixel text-xs text-slate-300">จัดทีม ({player.team.length}/{player.teamSlots})</span>
+          <span className={`ml-auto text-[11px] ${player.teamPending ? 'text-amber-300' : 'text-slate-400'}`}>ⓘ มีผล Run ถัดไป{player.teamPending && ' (มีทีมรอเปลี่ยน ⏳)'}</span>
+        </div>
+        <div className="flex gap-1.5 overflow-x-auto scroll-thin">
+          {Array.from({ length: 8 }, (_, i) => {
+            const uid = player.team[i];
+            const h = uid && player.heroes.find((x) => x.uid === uid);
+            const runUid = player.run?.team?.[i]?.uid;
+            const changed = Boolean(player.run) && runUid !== uid;
+            if (h) {
+              const def = getHeroDef(h.heroId);
+              return (
+                <div key={i} className={`group relative w-[110px] h-[130px] shrink-0 px-panel p-1 flex flex-col items-center text-center cursor-pointer hover:brightness-110 ${selUid === h.uid ? 'outline-2 outline-white' : ''}`}
+                  style={{ borderColor: RARITY_COLOR[def.rarity] }} onClick={() => setSelUid(h.uid)}>
+                  <img src={heroImage(h.heroId)} alt="" className="pixelated w-14 h-14 bg-black/40 mt-1" />
+                  <span className="font-pixel text-[10px] text-white truncate w-full mt-1">{def.name}{h.plus > 0 && <span className="text-amber-300"> +{h.plus}</span>}</span>
+                  <span className="text-[10px] text-slate-300">Lv{h.level} <span style={{ color: RARITY_COLOR[def.rarity] }}>{RARITY_LABEL[def.rarity]}</span></span>
+                  {changed && <span className="absolute top-0.5 left-1 text-xs" title="มีผล Run ถัดไป">⏳</span>}
+                  <button type="button" title="ถอดออกจากทีม" disabled={player.team.length === 1}
+                    onClick={(e) => { e.stopPropagation(); setTeam(player.team.filter((u) => u !== h.uid)); }}
+                    className="absolute -top-1 -right-1 w-5 h-5 bg-black border-2 border-slate-500 text-[10px] font-pixel text-slate-200 hover:bg-rose-600 hover:border-rose-300 hover:text-white disabled:opacity-30">✕</button>
+                </div>
+              );
+            }
+            if (i < player.teamSlots) return <div key={i} className="w-[110px] h-[130px] shrink-0 border-2 border-dashed border-slate-500 bg-black/30 flex items-center justify-center text-[11px] text-slate-500">ว่าง</div>;
+            const unlock = player.slotUnlocks.find((u) => u.slots === i + 1);
+            return (
+              <button type="button" key={i} onClick={() => open('blacksmith', { tab: 'slots' })} className="w-[110px] h-[130px] shrink-0 border-2 border-dashed border-slate-700 bg-black/50 flex flex-col items-center justify-center gap-1 hover:border-amber-300" title={`ช่อง ${i + 1}: Best Wave ${unlock?.wave} + ${unlock?.cost.toLocaleString()} Gold (Blacksmith > ขยายช่องทีม)`}>
+                <span className="flex items-center gap-1"><PixelIcon name="lock" size={14} /><span className="font-pixel text-xs text-slate-300">{i + 1}</span></span>
+                <span className="text-[10px] font-pixel text-slate-400">W{unlock?.wave}</span>
+                <span className="text-[10px] font-pixel text-amber-300">{shortGold(unlock?.cost ?? 0)}</span>
+              </button>
+            );
+          })}
+        </div>
       </div>
     </div>
   );
