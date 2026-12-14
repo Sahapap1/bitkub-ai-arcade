@@ -1,39 +1,32 @@
-// Prototype balance check: simulates progression runs and prints how far teams get.
-// The GDD has no numeric targets yet; this is for tuning the PROTOTYPE values.
+// Simulates runs for reference teams and compares with GDD 5.4 targets (no buffs).
 // Usage: npm run balance
-import { createRun, advanceRun, runTickAt, simulateBattle, computeHero } from '../index.js';
+import { createRun, advanceRun, heroStats, getHeroDef, CLASS_INFO } from '../index.js';
 
-const HOUR_TICKS = 36000;
-const mk = (heroId, level = 1, star = 1) => ({ uid: heroId + Math.random(), heroId, star, level, exp: 0, items: [] });
+const mk = (heroId, level = 1, plus = 0) => {
+  const h = { heroId, level, plus, equip: {} };
+  const def = getHeroDef(heroId);
+  return { uid: heroId + Math.random(), heroId, class: def.class, row: CLASS_INFO[def.class].row, stats: heroStats(h) };
+};
 
-function progress(name, team, hours) {
-  const run = createRun({ id: 'b', team, startStage: 1, seed: 7, now: 0 });
-  const out = [];
-  for (const h of hours) {
-    advanceRun(run, h * HOUR_TICKS);
-    out.push(`${h}h: stage ${run.highestCleared} (Lv ${run.credited.levels.map((l) => l.level).join('/')}, ${run.pending.victories}W ${run.pending.defeats}L, ${run.pending.gold} gold, ${run.pending.items.length} items)`);
+const TEAMS = {
+  'Starters (3, Lv1)            target W30-50': () => [mk('rookie_knight'), mk('village_archer'), mk('apprentice_cleric')],
+  'Starters (3, Lv20)           target ~W50': () => [mk('rookie_knight', 20), mk('village_archer', 20), mk('apprentice_cleric', 20)],
+  'Rare + Epic low (4, Lv20)    target Map 2-3': () => [mk('rookie_knight', 20), mk('village_archer', 20), mk('apprentice_cleric', 20), mk('ember_knight', 15)],
+  'Epic+ mid (6, Lv35 +3)       target end of Normal (250)': () => [mk('stone_warden', 35, 3), mk('ember_knight', 35, 3), mk('shadow_fang', 35, 3), mk('frost_ranger', 35, 3), mk('storm_weaver', 35, 3), mk('moon_priestess', 35, 3)],
+  'Legendary+ (8, Lv60 +8)      target Nightmare (250+)': () => [mk('abyss_knight', 60, 8), mk('dragon_lancer', 60, 8), mk('eclipse_reaper', 60, 8), mk('sun_paladin', 60, 8), mk('tempest_archer', 60, 8), mk('void_empress', 60, 8), mk('celestial_oracle', 60, 8), mk('phoenix_saint', 60, 8)],
+};
+
+for (const [name, build] of Object.entries(TEAMS)) {
+  const reached = [];
+  let gold = 0;
+  for (let seed = 1; seed <= 8; seed += 1) {
+    const team = build();
+    const run = createRun({ id: 'b', team, startWave: 1, seed, now: 0 });
+    advanceRun(run, 5_000_000);
+    const last = run.waves.at(-1);
+    reached.push(last.wave);
+    gold += run.waves.filter((w) => w.cleared).reduce((s, w) => s + w.loot.gold, 0);
   }
-  console.log(`\n${name}\n  ${out.join('\n  ')}`);
+  reached.sort((a, b) => a - b);
+  console.log(`${name.padEnd(58)} died at waves: ${reached.join(', ')}  | avg gold/run ${Math.round(gold / 8)}`);
 }
-
-function wall(name, build) {
-  // Highest stage a fixed team can clear (first try with 3 attempts), stage by stage.
-  let stage = 1;
-  for (; stage <= 100; stage += 1) {
-    const units = build().map((h) => ({ uid: h.uid, ...computeHero(h) }));
-    const won = [0, 1, 2].some((a) => simulateBattle({ team: units, stage, seed: 3, attempt: a }).victory);
-    if (!won) break;
-  }
-  console.log(`${name.padEnd(46)} wall at stage ${stage}`);
-}
-
-console.log('--- Fixed teams (no gear) ---');
-wall('Starters Lv1', () => [mk('rookie_knight'), mk('village_archer'), mk('apprentice_cleric')]);
-wall('Starters Lv10', () => [mk('rookie_knight', 10), mk('village_archer', 10), mk('apprentice_cleric', 10)]);
-wall('Starters Lv20 (Common cap)', () => [mk('rookie_knight', 20), mk('village_archer', 20), mk('apprentice_cleric', 20)]);
-wall('5 mixed Lv25 (C/U/E)', () => [mk('iron_squire', 25, 2), mk('ember_knight', 25), mk('forest_ranger', 25, 2), mk('storm_weaver', 25), mk('moon_priestess', 25)]);
-wall('8 Epic Lv45 3★', () => ['stone_warden', 'ember_knight', 'shadow_fang', 'frost_ranger', 'storm_weaver', 'moon_priestess', 'ember_knight', 'storm_weaver'].map((id) => mk(id, 45, 3)));
-wall('12 Legendary Lv60 5★', () => ['abyss_knight', 'dragon_lancer', 'eclipse_reaper', 'void_empress', 'celestial_oracle', 'dragon_lancer', 'abyss_knight', 'void_empress', 'eclipse_reaper', 'celestial_oracle', 'dragon_lancer', 'void_empress'].map((id) => mk(id, 60, 5)));
-
-console.log('\n--- Idle progression from Stage 1 (speed x1, no new gear equipped) ---');
-progress('Starters from Lv1', [mk('rookie_knight'), mk('village_archer'), mk('apprentice_cleric')], [0.25, 1, 2, 4, 8]);

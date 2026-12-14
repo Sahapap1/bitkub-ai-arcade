@@ -1,97 +1,96 @@
-// Game constants for the Idle Team RPG (../../../idle-team-rpg-game-design.md).
-//
-// Values marked "GDD" are decided in the design document.
-// Everything inside PROTOTYPE is a placeholder for a topic the GDD lists as open (section 12):
-// tune or replace freely; nothing there is a design decision.
+// Game constants for GDD / UI v3.0. Values marked ⚙️ are tunable prototype values
+// (GDD "⚙️ ปรับได้"); values marked ❓ are placeholders for open questions (GDD section 12).
 
-// ---------- Decided in the GDD ----------
-export const RARITIES = Object.freeze(['common', 'uncommon', 'epic', 'legendary']); // GDD 3.2 / 8.2
-export const RARITY_LABEL = Object.freeze({ common: 'Common', uncommon: 'Uncommon', epic: 'Epic', legendary: 'Legendary' });
-export const RARITY_COLOR = Object.freeze({ common: '#9ca3af', uncommon: '#4ade80', epic: '#c084fc', legendary: '#fbbf24' });
-
-export const MAX_STARS = Object.freeze({ common: 1, uncommon: 2, epic: 3, legendary: 5 }); // GDD 3.6
-export const PASSIVE_COUNT = Object.freeze({ common: [1, 1], uncommon: [1, 2], epic: [2, 2], legendary: [3, 3] }); // GDD 5.6
-
-export const STATS = Object.freeze(['hp', 'atk', 'def', 'matk', 'mdef', 'aspd']); // GDD 3.7 (no crit)
-export const STAT_LABEL = Object.freeze({ hp: 'HP', atk: 'ATK', def: 'DEF', matk: 'MATK', mdef: 'MDEF', aspd: 'ATK SPD' });
-export const DAMAGE_TYPES = Object.freeze(['physical', 'magic']); // GDD 5.4
+export const RARITIES = Object.freeze(['common', 'uncommon', 'rare', 'epic', 'legendary', 'mythic']);
+export const RARITY_LABEL = Object.freeze({
+  common: 'Common', uncommon: 'Uncommon', rare: 'Rare', epic: 'Epic', legendary: 'Legendary', mythic: 'Mythic',
+});
+// Frame colours per rarity (UI 5.2).
+export const RARITY_COLOR = Object.freeze({
+  common: '#9ca3af', uncommon: '#4ade80', rare: '#38bdf8', epic: '#c084fc', legendary: '#fbbf24', mythic: '#f43f5e',
+});
+export const RARITY_STAT_MULT = Object.freeze({ common: 1, uncommon: 1.3, rare: 1.7, epic: 2.2, legendary: 2.9, mythic: 3.8 });
 
 export const CLASSES = Object.freeze(['warrior', 'tank', 'archer', 'mage', 'healer', 'assassin']);
+export const FRONT_ROW_CLASSES = Object.freeze(['warrior', 'tank', 'assassin']);
 
-export const EQUIPMENT_SLOTS = Object.freeze(['weapon', 'armor', 'helmet', 'gloves', 'boots', 'accessory']); // GDD 8.1
-export const SLOT_LABEL = Object.freeze({ weapon: 'Weapon', armor: 'Armor', helmet: 'Helmet', gloves: 'Gloves', boots: 'Boots', accessory: 'Accessory' });
-
-export const TEAM_MIN_SLOTS = 3; // GDD 4.1
-export const TEAM_MAX_SLOTS = 12;
-export const FORMATION = Object.freeze({ rows: 2, cols: 6 }); // GDD 4.2: grid is presentation only
-
-export const BATTLE_SPEEDS = Object.freeze([1, 2, 3]); // GDD 2.1
-export const OFFLINE_CAP_MS = 8 * 60 * 60 * 1000; // GDD 2.2
-
-// ---------- PROTOTYPE placeholders (GDD 12: open topics) ----------
-export const PROTOTYPE = Object.freeze({
-  // Simulation timing (engine detail, not design)
-  TICK_MS: 100,
-  STAGE_TRANSITION_TICKS: 20, // walk to the next Stage after a Victory
-  RETRY_DELAY_TICKS: 25, // pause before an automatic retry
-  WAVE_TIMEOUT_TICKS: 1500, // safety net: a wave lasting 150 s counts as Defeat (avoids endless heal loops)
-
-  // Hero progression — GDD 3.5 / 3.6: caps and costs are not finalized
-  LEVEL_CAP: { common: 20, uncommon: 30, epic: 45, legendary: 60 },
-  STAR_STAT_BONUS: 0.2, // +20% stats per star above 1★
-  STAR_SKILL_BONUS: 0.15, // +15% active-skill power per star above 1★
-  STAR_PASSIVE_BONUS: 0.25, // +25% passive value per star above 1★
-  starUpgradeDuplicates: (star) => star, // 1★→2★ uses 1 duplicate, 2★→3★ uses 2, ...
-  expToNext: (level) => Math.round(40 * level ** 1.35),
-
-  // Team capacity — GDD 12.1 is the open question; option A (stage-based) is used as a placeholder
-  TEAM_SLOT_UNLOCKS: [
-    { slots: 3, stage: 0 }, { slots: 4, stage: 10 }, { slots: 5, stage: 20 }, { slots: 6, stage: 30 },
-    { slots: 7, stage: 40 }, { slots: 8, stage: 50 }, { slots: 9, stage: 60 }, { slots: 10, stage: 70 },
-    { slots: 11, stage: 80 }, { slots: 12, stage: 90 },
-  ],
-
-  // Areas / stages — GDD 6.3: stage counts not finalized
-  STAGES_PER_AREA: 20,
-  BOSS_STAGES_IN_AREA: { 10: 'mid', 20: 'area' }, // GDD 6.5: placement is custom per stage
-  wavesForStage: (stageInArea) => 2 + Math.floor((stageInArea - 1) / 7), // 2 → 4 waves inside an Area
-  monstersPerWave: (areaIndex) => (areaIndex >= 2 ? 4 : 3),
-  monsterScaling: (level) => 0.8 * (1 + 0.16 * (level - 1) + 0.0035 * (level - 1) ** 2), // GDD 6.6 hybrid: ~linear early, faster later
-
-  // Rewards — GDD 7: formulas not finalized
-  BASE_EXP: 60,
-  BASE_GOLD: 15,
-  stageMultiplier: (stage) => 1 + 0.1 * (stage - 1),
-  areaMultiplier: (areaIndex) => 1.3 ** areaIndex,
-
-  // Equipment drops — GDD 7.4 / 8.7: counts and probabilities not finalized
-  EQUIP_DROP_ROLLS: 2,
-  EQUIP_DROP_CHANCE: 0.14,
-  EQUIP_BOSS_BONUS: 0.3,
-  SET_DROP_CHANCE: 0.008,
-  SET_BOSS_BONUS: 0.05,
-  AREA_RARITY_WEIGHTS: [
-    { common: 70, uncommon: 25, epic: 5, legendary: 0 },
-    { common: 55, uncommon: 32, epic: 11, legendary: 2 },
-    { common: 40, uncommon: 38, epic: 18, legendary: 4 },
-    { common: 30, uncommon: 40, epic: 24, legendary: 6 },
-    { common: 20, uncommon: 40, epic: 30, legendary: 10 },
-  ],
-  AFFIX_COUNT: { common: 1, uncommon: 2, epic: 3, legendary: 4 },
-  ITEM_RARITY_MULT: { common: 1, uncommon: 1.5, epic: 2.3, legendary: 3.5 },
-  itemAreaMult: (areaIndex) => 1 + 0.8 * areaIndex,
-
-  // Salvage — GDD 8.9: reward type deferred; Gold is a stand-in so Bulk Salvage does something
-  SALVAGE_GOLD: { common: 20, uncommon: 60, epic: 200, legendary: 600 },
-
-  // Summon — GDD 3.1: rates not finalized; no pity system in the GDD
-  SUMMON_RATES: { common: 0.6, uncommon: 0.3, epic: 0.085, legendary: 0.015 },
-  SUMMON_COST: { 1: 1000, 10: 9000 },
-  STARTING_GOLD: 10000, // enough for one 10x summon
+// Items: 2 slots per hero, weapon + armor (GDD 5.2, v3.0). Weapons are limited by class.
+export const ITEM_SLOTS = Object.freeze(['weapon', 'armor']);
+export const WEAPONS_BY_CLASS = Object.freeze({
+  warrior: ['sword', 'axe'],
+  tank: ['hammer', 'swordShield'],
+  archer: ['bow', 'crossbow'],
+  mage: ['staff', 'scepter'],
+  healer: ['scepter', 'tome'],
+  assassin: ['dagger', 'claw'],
 });
 
-export const API_ERRORS = Object.freeze({
-  UNAUTHORIZED: 'UNAUTHORIZED',
-  VALIDATION: 'VALIDATION_ERROR',
-  NOT_FOUND: 'NOT_FOUND',
-});
+// Heroes: every hero is an NFT (GDD 4.9, v3.0).
+export const LEVEL_CAP = 60; // ⚙️
+export const STAT_PER_LEVEL = 0.06; // ⚙️
+export const STAT_PER_PLUS = 0.08; // ⚙️
+export const MAX_PLUS = 10;
+
+// Enhancement (GDD 5.2): same success table for heroes and items.
+export const ENHANCE_SUCCESS = Object.freeze([1, 1, 1, 0.75, 0.75, 0.75, 0.5, 0.5, 0.3, 0.3]); // index = current plus
+export const heroEnhanceGold = (plus) => 1000 * (plus + 1); // ⚙️ + 1 duplicate
+export const itemEnhanceGold = (plus) => 500 * (plus + 1); // ⚙️ Gold only (v3.0: no stones)
+
+// Endless wave structure (GDD 4.1, 4.2, 5.4).
+export const WAVES_PER_MAP = 50;
+export const MAPS_PER_CYCLE = 5;
+export const WAVES_PER_CYCLE = WAVES_PER_MAP * MAPS_PER_CYCLE;
+export const MINI_BOSS_EVERY = 10;
+export const MAP_MULTIPLIER = 1.5;
+export const NIGHTMARE_MULTIPLIER = 3;
+export const WAVE_GROWTH = 0.06;
+export const MINI_BOSS_MULT = 2.5;
+export const MAP_BOSS_MULT = 5;
+
+// HP recovery between waves (GDD 4.7): fraction of max HP.
+export const REGEN = Object.freeze({ wave: 0.05, miniBoss: 0.15, mapBoss: 0.35, mapBossRevive: 0.25 });
+
+// Team slots unlocked by Best Wave (GDD 4.6).
+export const TEAM_SLOT_UNLOCKS = Object.freeze([
+  { slots: 3, wave: 0 }, { slots: 4, wave: 50 }, { slots: 5, wave: 100 }, { slots: 6, wave: 150 },
+  { slots: 7, wave: 250 }, { slots: 8, wave: 350 }, { slots: 9, wave: 500 }, { slots: 10, wave: 750 },
+  { slots: 11, wave: 1000 }, { slots: 12, wave: 1500 },
+]);
+
+// Run timing: the simulation runs in ticks. At speed x1 one tick = 100 ms.
+export const TICK_MS = 100;
+export const WAVE_TRANSITION_TICKS = 20;
+export const RUN_SPEEDS = Object.freeze([1, 2, 3]); // GDD 4.5
+// Waves have no time limit (GDD 4.1). To guarantee every wave ends, damage on both sides
+// ramps up after ENRAGE_AFTER_TICKS (+ENRAGE_STEP per 10 s). Engine detail, not a design rule.
+export const ENRAGE_AFTER_TICKS = 600;
+export const ENRAGE_STEP = 0.25;
+export const DEFEAT_SCREEN_MS = 1000; // "ทีมพ่ายแพ้" screen (GDD 4.3 / UI 2.10) ⚙️
+// ❓ GDD 5.3 #4: does AUTO restart while offline? Placeholder: only while the player was seen
+// within ONLINE_WINDOW_MS of the wipe. An offline wipe waits; AUTO restarts when the player returns.
+export const ONLINE_WINDOW_MS = 30 * 1000;
+
+// Skills fire on a cooldown (GDD 4.5, v3.0). First cast of a wave comes after half the cooldown.
+export const SKILL_FIRST_CAST = 0.5;
+
+// Run Buff (GDD 4.8).
+export const BUFF_EVERY = 12;
+export const BUFF_CHOICES = 3;
+export const BUFF_MAX = 8;
+export const BUFF_UNCOMMON_CHANCE = 0.3; // ❓ rate not decided
+
+// Bag (GDD 4.11). Gold does not use slots.
+export const BAG_START_SLOTS = 50;
+// ❓ GDD 4.11: Bag full → proposed: new items turn into Gold automatically.
+export const ITEM_GOLD_VALUE = Object.freeze({ common: 50, uncommon: 120, rare: 300, epic: 800, legendary: 2000, mythic: 5000 });
+
+// Economy: Gold only (GDD 7.1, v3.0).
+export const STARTING_GOLD = 10000; // ⚙️
+export const GOLD_PER_WAVE = 30; // ⚙️
+export const REWARD_PER_MAP = 0.2; // +20% per map
+export const REWARD_PER_CYCLE = 2; // x2 per Nightmare cycle
+
+// Summon: Gold only (GDD 5.1, v3.0).
+export const SUMMON_RATES = Object.freeze({ mythic: 0.005, legendary: 0.02, epic: 0.08, rare: 0.2, uncommon: 0.3, common: 0.395 });
+export const SUMMON_COST = Object.freeze({ 1: 1000, 10: 9000 });
+export const PITY_LIMIT = 50; // ⚙️ guaranteed Epic+ on the 50th pull without one

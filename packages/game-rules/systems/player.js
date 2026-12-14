@@ -1,214 +1,314 @@
-import { PROTOTYPE, TEAM_MAX_SLOTS, MAX_STARS } from '@pwd/shared/constants';
-import { randomId } from '@pwd/shared/utils';
-import { STARTER_HEROES, getHeroDef } from '../data/heroes.js';
-import { computeHero, powerScore, teamFarmBonus } from './stats.js';
-import { stageUnlocked, MAX_STAGE } from './stages.js';
-import { levelCap, maxStar } from './heroes.js';
+import {
+  STARTING_GOLD, SUMMON_COST, RUN_SPEEDS, WAVES_PER_MAP, BAG_START_SLOTS, ITEM_GOLD_VALUE,
+  DEFEAT_SCREEN_MS, ONLINE_WINDOW_MS, TEAM_SLOT_UNLOCKS,
+} from '@pwd/shared/constants';
+import { randomId, hashSeed } from '@pwd/shared/utils';
+import { STARTER_HEROES, getHeroDef, CLASS_INFO } from '../data/heroes.js';
+import { getBuff } from '../data/buffs.js';
+import { heroStats, powerScore } from './stats.js';
+import {
+  teamSlotsFor, nextSlotUnlock, unlockedCheckpoints, unlockedCycles, addExp, expToNext, levelCap,
+} from './progression.js';
 import { rollSummon } from './gacha.js';
-import { isHeroLocked, findHero, equippedItems } from './equipment.js';
-import { createRun, runStatus, requestStop, setRunSpeed, touchRun, currentSpeed, runUnits } from '../engine/run.js';
+import { isHeroLocked, inRun, fodderFor } from './blacksmith.js';
+import { chooseBuff, heldBuffs } from './buffs.js';
+import {
+  createRun, advanceRun, takeFinishedLoot, runTickAt, timeAtTick, setRunSpeed, currentSpeed, currentWave,
+} from '../engine/run.js';
 import { fail } from './errors.js';
 
 export { GameError } from './errors.js';
 
+// Saves from older prototypes (Stage RPG / v1 Stamina) use another shape; the API treats them as unknown.
+export const SAVE_VERSION = 3;
+
 export const newHero = (heroId, now) => ({
-  uid: randomId('h'), heroId, level: 1, exp: 0, star: 1,
-  equip: { weapon: null, armor: null, helmet: null, gloves: null, boots: null, accessory: null },
-  isNew: true, obtainedAt: now,
+  uid: randomId('h'), heroId, level: 1, exp: 0, plus: 0,
+  equip: { weapon: null, armor: null }, isNew: true, obtainedAt: now,
 });
 
 export function createPlayer({ id, name, now }) {
+  // ❓ GDD 4.9: whether the 3 starter heroes are free NFTs is still open; they are given for now.
   const heroes = STARTER_HEROES.map((heroId) => ({ ...newHero(heroId, now), isNew: false }));
   return {
-    id, name, createdAt: now,
-    gold: PROTOTYPE.STARTING_GOLD,
+    v: SAVE_VERSION,
+    id,
+    name,
+    createdAt: now,
+    gold: STARTING_GOLD,
+    bestWave: 0,
     heroes,
     items: [],
+    bagSlots: BAG_START_SLOTS,
     team: heroes.map((h) => h.uid),
-    highestStage: 0,
+    pity: 0,
+    auto: true, // AUTO is on by default (GDD 4.3)
+    speed: 1,
     run: null,
-    lastResult: null,
-    stats: { runs: 0, summons: 0, victories: 0, defeats: 0 },
+    lastDefeat: null,
+    lastAway: null,
+    lastSeen: now,
+    stats: { runs: 0, summons: 0, defeats: 0, itemsToGold: 0 },
     settings: { sound: true, graphics: 'high' },
   };
 }
 
-/** Team capacity 3 → 12. Unlock rule is the GDD's open question (12.1); placeholder = by Stage. */
-export const teamSlotsFor = (highestStage) => PROTOTYPE.TEAM_SLOT_UNLOCKS.filter((u) => highestStage >= u.stage).at(-1).slots;
-export const nextSlotUnlock = (highestStage) => PROTOTYPE.TEAM_SLOT_UNLOCKS.find((u) => highestStage < u.stage) ?? null;
+const itemsMap = (player) => new Map(player.items.map((i) => [i.uid, i]));
+
+/** Team snapshot for a new Run: stats are locked until the Run ends (GDD 4.3). */
+function snapshotTeam(player) {
+  const items = itemsMap(player);
+  return player.team.map((uid) => {
+    const h = player.heroes.find((x) => x.uid === uid);
+    const def = getHeroDef(h.heroId);
+    return { uid: h.uid, heroId: h.heroId, class: def.class, row: CLASS_INFO[def.class].row, level: h.level, plus: h.plus, stats: heroStats(h, items) };
+  }).filter(Boolean);
+}
+
+function beginRun(player, { startWave, seed, runId, now }) {
+  if (!player.team.length) fail('EMPTY_TEAM', 'ยังไม่ได้จัดทีม');
+  player.run = createRun({ id: runId, team: snapshotTeam(player), startWave, seed, now, speed: player.speed, bestAtStart: player.bestWave });
+  player.stats.runs += 1;
+  return player.run;
+}
+
+/** Puts finished-wave loot into the account at once (GDD 4.11). A full Bag turns new items into Gold (❓ proposal). */
+function creditLoot(player, run, tick) {
+  const { loot, lastCleared } = takeFinishedLoot(run, tick);
+  player.gold += loot.gold;
+  for (const item of loot.items) {
+    if (player.items.length >= player.bagSlots) {
+      player.gold += ITEM_GOLD_VALUE[item.rarity];
+      player.stats.itemsToGold += 1;
+    } else {
+      player.items.push({ ...item, isNew: true });
+    }
+  }
+  if (loot.exp) {
+    for (const member of run.team) {
+      const hero = player.heroes.find((h) => h.uid === member.uid);
+      if (hero) addExp(hero, loot.exp); // ❓ GDD 4.3: the new level counts from the next Run
+    }
+  }
+  if (lastCleared) player.bestWave = Math.max(player.bestWave, lastCleared);
+}
+
+function endRun(player, reason, now) {
+  const run = player.run;
+  const items = run.totals.items;
+  player.lastDefeat = {
+    runId: run.id,
+    reason,
+    startWave: run.startWave,
+    reachedWave: run.endWave ?? currentWave(run, runTickAt(run, now))?.wave ?? run.startWave,
+    gold: run.totals.gold,
+    weapons: items.filter((i) => i.slot === 'weapon').length,
+    armors: items.filter((i) => i.slot === 'armor').length,
+    at: now,
+  };
+  if (reason === 'wiped') player.stats.defeats += 1;
+  player.run = null;
+}
+
+/**
+ * Brings the player up to `now`: simulates the Run, credits loot, ends a wiped Run after the
+ * 1 s defeat screen and, with AUTO on, starts the next Run at Wave 1 (GDD 4.3).
+ * Call before every read or action. Mutates player.
+ */
+export function syncPlayer(player, now) {
+  const prevSeen = player.lastSeen ?? now;
+  const away = now - prevSeen > ONLINE_WINDOW_MS * 2;
+  const before = away ? { gold: player.gold, items: player.items.length + player.stats.itemsToGold, defeats: player.stats.defeats, best: player.bestWave } : null;
+
+  for (let guard = 0; guard < 100 && player.run; guard += 1) {
+    const run = player.run;
+    const tick = runTickAt(run, now);
+    advanceRun(run, tick);
+    creditLoot(player, run, tick);
+    if (!run.ended) break;
+    const wipeAt = timeAtTick(run, run.endTick);
+    if (now < wipeAt + DEFEAT_SCREEN_MS) break; // the defeat screen is still up
+    endRun(player, 'wiped', wipeAt);
+    // ❓ GDD 5.3: AUTO restarts only if the player was around when the team fell.
+    if (!player.auto || wipeAt - prevSeen > ONLINE_WINDOW_MS) break;
+    const at = wipeAt + DEFEAT_SCREEN_MS;
+    beginRun(player, { startWave: 1, seed: hashSeed(run.seed, player.stats.runs), runId: randomId('r'), now: at });
+  }
+
+  player.lastSeen = now;
+  // AUTO on and nothing running (e.g. back after an offline wipe): play on from Wave 1.
+  if (!player.run && player.auto && player.team.length) {
+    beginRun(player, { startWave: 1, seed: hashSeed(Math.floor(now / 1000), player.stats.runs, 99), runId: randomId('r'), now });
+  }
+  if (before) {
+    player.lastAway = {
+      since: prevSeen,
+      at: now,
+      gold: player.gold - before.gold,
+      items: player.items.length + player.stats.itemsToGold - before.items,
+      defeats: player.stats.defeats - before.defeats,
+      bestWave: player.bestWave,
+      newBest: player.bestWave > before.best,
+    };
+  }
+  return player;
+}
 
 // ---------- Team ----------
 
+/** Team changes are allowed during a Run and take effect in the next Run (GDD 4.3). */
 export function setTeam(player, heroUids) {
-  if (player.run) fail('RUN_ACTIVE', 'หยุด Run ก่อนเปลี่ยนทีม');
   const unique = [...new Set(heroUids)];
-  if (!unique.length) fail('EMPTY_TEAM', 'ต้องมีฮีโร่ในทีมอย่างน้อย 1 ตัว');
-  const slots = teamSlotsFor(player.highestStage);
-  if (unique.length > Math.min(slots, TEAM_MAX_SLOTS)) fail('TEAM_FULL', `ทีมมีได้สูงสุด ${slots} ตัว`);
-  unique.forEach((uid) => findHero(player, uid));
-  player.team = unique; // order = position in the 2×6 grid (presentation only, GDD 4.2)
+  if (unique.length === 0) fail('EMPTY_TEAM', 'ต้องมีฮีโร่ในทีมอย่างน้อย 1 ตัว');
+  const slots = teamSlotsFor(player.bestWave);
+  if (unique.length > slots) fail('TEAM_FULL', `ทีมมีได้สูงสุด ${slots} ตัว`);
+  unique.forEach((uid) => { if (!player.heroes.some((h) => h.uid === uid)) fail('HERO_NOT_FOUND', 'ไม่พบฮีโร่', 404); });
+  player.team = unique;
 }
 
 export function markHeroesSeen(player) {
   player.heroes.forEach((h) => { h.isNew = false; });
 }
 
-// ---------- Heroes ----------
+export function markItemsSeen(player) {
+  player.items.forEach((i) => { i.isNew = false; });
+}
 
+export function dismissAway(player) {
+  player.lastAway = null;
+}
+
+// ---------- Shop ----------
+
+/** Summon with Gold only (GDD 5.1, v3.0). Every hero is an NFT. */
 export function summon(player, { count }, rng, now) {
-  const cost = PROTOTYPE.SUMMON_COST[count];
+  const cost = SUMMON_COST[count];
   if (player.gold < cost) fail('NOT_ENOUGH_GOLD', 'Gold ไม่พอ');
   player.gold -= cost;
   const owned = new Set(player.heroes.map((h) => h.heroId));
-  const heroes = rollSummon(rng, count).map((heroId) => {
+  const { heroIds, pity } = rollSummon(rng, { count, pity: player.pity });
+  player.pity = pity;
+  player.stats.summons += count;
+  // Minting on-chain comes with the Marketplace (Phase 3); for now heroes are off-chain records.
+  const heroes = heroIds.map((heroId) => {
     const h = newHero(heroId, now);
     const duplicate = owned.has(heroId);
     owned.add(heroId);
     player.heroes.push(h);
     return { ...h, duplicate };
   });
-  player.stats.summons += count;
-  return { heroes };
-}
-
-/** Duplicates of a hero that could be used for its Star Upgrade. */
-export function duplicatesOf(player, hero) {
-  return player.heroes.filter((h) => h.uid !== hero.uid && h.heroId === hero.heroId && !isHeroLocked(player, h.uid));
-}
-
-/** Star Upgrade with duplicates (GDD 3.6). Duplicates' equipment returns to the inventory. */
-export function starUpgrade(player, { targetUid, fodderUids }) {
-  const target = findHero(player, targetUid);
-  if (isHeroLocked(player, targetUid)) fail('HERO_LOCKED', 'ฮีโร่อยู่ใน Run');
-  if (target.star >= maxStar(target.heroId)) fail('MAX_STAR', getHeroDef(target.heroId).rarity === 'common' ? 'Common อัป Star ไม่ได้' : 'Star สูงสุดแล้ว');
-  const need = PROTOTYPE.starUpgradeDuplicates(target.star);
-  const fodder = [...new Set(fodderUids)].map((uid) => findHero(player, uid));
-  if (fodder.length !== need) fail('BAD_FODDER', `ต้องใช้ตัวซ้ำ ${need} ตัว`);
-  fodder.forEach((f) => {
-    if (f.uid === target.uid || f.heroId !== target.heroId) fail('BAD_FODDER', 'ต้องเป็นฮีโร่ตัวเดียวกัน');
-    if (isHeroLocked(player, f.uid)) fail('HERO_LOCKED', 'ตัวซ้ำอยู่ใน Run');
-  });
-  const burn = new Set(fodder.map((f) => f.uid));
-  player.heroes = player.heroes.filter((h) => !burn.has(h.uid));
-  player.team = player.team.filter((uid) => !burn.has(uid));
-  target.star += 1;
-  return { star: target.star, used: fodder.length };
+  return { heroes, pity };
 }
 
 // ---------- Runs ----------
 
-export function startRun(player, { stage }, { now, seed, runId }) {
-  if (player.run) fail('RUN_ACTIVE', 'มี Run กำลังเล่นอยู่');
-  if (!stageUnlocked(stage, player.highestStage)) fail('STAGE_LOCKED', 'Stage นี้ยังไม่ปลดล็อก');
-  if (!player.team.length) fail('EMPTY_TEAM', 'ยังไม่ได้จัดทีม');
-  const team = player.team.map((uid) => {
-    const h = findHero(player, uid);
-    return { uid, heroId: h.heroId, star: h.star, level: h.level, exp: h.exp, items: equippedItems(player, h).map((i) => ({ ...i })) };
-  });
-  player.run = createRun({ id: runId, team, startStage: stage, seed, now });
-  player.stats.runs += 1;
-  return player.run;
+/** PLAY (Wave 1) or start from a Checkpoint (GDD 4.4). A Run in progress ends; its buffs are lost. */
+export function startRun(player, { startWave }, { now, seed, runId }) {
+  if (!unlockedCheckpoints(player.bestWave).includes(startWave)) fail('BAD_CHECKPOINT', 'Checkpoint นี้ยังไม่ปลดล็อก');
+  if (player.run) endRun(player, 'checkpoint', now);
+  return beginRun(player, { startWave, seed, runId, now });
 }
-
-const requireRun = (player) => player.run ?? fail('NO_RUN', 'ไม่มี Run');
 
 export function changeRunSpeed(player, speed, now) {
-  setRunSpeed(requireRun(player), speed, now);
+  if (!RUN_SPEEDS.includes(speed)) fail('BAD_SPEED', 'ความเร็วไม่ถูกต้อง');
+  player.speed = speed;
+  if (player.run) setRunSpeed(player.run, speed, now);
 }
 
-export function stopRun(player, now) {
-  const run = requireRun(player);
-  if (run.stopAt === null) requestStop(run, now);
+export function setAuto(player, auto) {
+  player.auto = Boolean(auto);
 }
 
-/**
- * Moves finished-battle rewards into the account (Gold, Equipment, Hero EXP/levels).
- * The run keeps going unless it has finished stopping, in which case it ends here.
- */
-export function collectRun(player, now) {
-  const run = requireRun(player);
-  touchRun(run, now);
-  const { finished } = runStatus(run, now);
-  const loot = run.pending;
-  player.gold += loot.gold;
-  player.items.push(...loot.items.map((i) => ({ ...i, obtainedAt: now })));
-  run.credited.levels.forEach((l, i) => {
-    const hero = player.heroes.find((h) => h.uid === run.team[i].uid);
-    if (hero) { hero.level = l.level; hero.exp = l.exp; }
-  });
-  const before = player.highestStage;
-  player.highestStage = Math.max(player.highestStage, run.highestCleared);
-  player.stats.victories += loot.victories;
-  player.stats.defeats += loot.defeats;
-  const summary = {
-    gold: loot.gold, exp: loot.exp, items: loot.items, victories: loot.victories, defeats: loot.defeats,
-    newHighest: player.highestStage > before ? player.highestStage : null,
-    newSlots: teamSlotsFor(player.highestStage) > teamSlotsFor(before) ? teamSlotsFor(player.highestStage) : null,
-    ended: finished,
-    at: now,
-  };
-  run.pending = { gold: 0, exp: 0, items: [], victories: 0, defeats: 0 };
-  if (finished) {
-    player.run = null;
-    player.lastResult = summary;
-  }
-  return summary;
+/** Pick (or skip with null) the open Run Buff choice. It counts from the next wave (GDD 4.8). */
+export function pickBuff(player, { buffId, replace }) {
+  const run = player.run ?? fail('NO_RUN', 'ไม่มี Run');
+  if (run.ended) fail('RUN_ENDED', 'ทีมพ่ายแพ้แล้ว — บัฟหายทั้งหมด');
+  return chooseBuff(run, { buffId, replace }, run.cursor.wave);
 }
 
 // ---------- Views ----------
 
+const buffView = (b) => {
+  const d = getBuff(b.id ?? b);
+  return { id: d.id, name: d.name, text: d.text, icon: d.icon, rarity: d.rarity, fromWave: b.fromWave };
+};
+
+/** What the browser needs to play back the Run from now on. */
 export function runView(run, now) {
-  const s = runStatus(run, now);
-  const lootPreview = { ...run.pending, items: run.pending.items.map(({ uid, slot, kind, rarity, area, set }) => ({ uid, slot, kind, rarity, area, set })) };
+  const tick = runTickAt(run, now);
+  const cur = currentWave(run, tick);
+  const current = cur
+    ? { wave: cur.wave, startTick: cur.startTick, startState: cur.startState, reviveUsed: cur.reviveUsed }
+    : { wave: run.cursor.wave, startTick: run.cursor.tick, startState: run.cursor.state, reviveUsed: run.cursor.reviveUsed };
   return {
     id: run.id,
     seed: run.seed,
+    startWave: run.startWave,
     team: run.team,
+    bestAtStart: run.bestAtStart,
     speed: currentSpeed(run),
-    tick: s.tick,
-    stopAt: run.stopAt,
-    finished: s.finished,
-    current: { index: s.current.index, stage: s.current.stage, attempt: s.current.attempt, startTick: s.current.startTick, levels: s.current.levels },
-    creditedIndex: run.credited.index,
-    pending: lootPreview,
-    farm: teamFarmBonus(runUnits(run, run.credited.levels)),
-    highestCleared: run.highestCleared,
-    recent: run.recent,
+    tick,
+    current,
+    credited: run.credited,
+    buffs: run.buffs,
+    held: heldBuffs(run.buffs).map(buffView),
+    offer: run.offer ? { wave: run.offer.wave, choices: run.offer.choices.map(buffView) } : null,
+    ended: run.ended,
+    endWave: run.endWave,
+    totals: { gold: run.totals.gold, weapons: run.totals.items.filter((i) => i.slot === 'weapon').length, armors: run.totals.items.filter((i) => i.slot === 'armor').length },
   };
 }
 
+/** Stat changes that wait for the next Run (⏳, UI 2.5): current stats vs the Run snapshot. */
+function pendingDiff(now, snap) {
+  const diff = {};
+  for (const k of Object.keys(now)) if (now[k] !== snap[k]) diff[k] = now[k] - snap[k];
+  return Object.keys(diff).length ? diff : null;
+}
+
 export function playerView(player, now) {
-  if (player.run) touchRun(player.run, now);
+  const items = itemsMap(player);
+  const runTeam = new Map((player.run?.team ?? []).map((m) => [m.uid, m]));
   const heroes = player.heroes.map((h) => {
-    const c = computeHero({ heroId: h.heroId, level: h.level, star: h.star, items: equippedItems(player, h) });
+    const stats = heroStats(h, items);
+    const snap = runTeam.get(h.uid);
     return {
       ...h,
-      stats: c.stats,
-      set: c.set,
-      power: powerScore(c.stats),
+      stats,
+      power: powerScore(stats),
       locked: isHeroLocked(player, h.uid),
       inTeam: player.team.includes(h.uid),
-      duplicates: duplicatesOf(player, h).length,
-      maxStar: MAX_STARS[getHeroDef(h.heroId).rarity],
-      starCost: PROTOTYPE.starUpgradeDuplicates(h.star),
-      levelCap: levelCap(h.heroId),
-      expToNext: PROTOTYPE.expToNext(h.level),
+      inRun: inRun(player, h.uid),
+      pending: snap ? pendingDiff(stats, snap.stats) : null,
+      duplicates: fodderFor(player, h).length,
+      expToNext: expToNext(h.level),
+      levelCap: levelCap(h),
     };
   });
+  const runUids = (player.run?.team ?? []).map((m) => m.uid);
   return {
     id: player.id,
     name: player.name,
     gold: player.gold,
-    highestStage: player.highestStage,
-    maxStage: MAX_STAGE,
-    teamSlots: teamSlotsFor(player.highestStage),
-    nextSlot: nextSlotUnlock(player.highestStage),
+    bestWave: player.bestWave,
+    teamSlots: teamSlotsFor(player.bestWave),
+    nextSlot: nextSlotUnlock(player.bestWave),
+    slotUnlocks: TEAM_SLOT_UNLOCKS,
+    checkpoints: unlockedCheckpoints(player.bestWave),
+    latestCheckpoint: unlockedCheckpoints(player.bestWave).at(-1),
+    cycles: unlockedCycles(player.bestWave),
+    wavesPerMap: WAVES_PER_MAP,
     heroes,
     items: player.items,
+    bag: { used: player.items.length, max: player.bagSlots },
     team: player.team,
+    teamPending: Boolean(player.run) && (runUids.length !== player.team.length || runUids.some((u, i) => player.team[i] !== u)),
+    pity: player.pity,
+    auto: player.auto,
+    speed: player.speed,
     run: player.run ? runView(player.run, now) : null,
-    lastResult: player.lastResult,
-    stats: player.stats,
+    lastDefeat: player.lastDefeat,
+    lastAway: player.lastAway,
     settings: player.settings,
     serverTime: now,
   };

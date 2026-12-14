@@ -1,66 +1,54 @@
-# Pixel Wave Dungeon — Idle Team RPG (prototype)
+# Pixel Wave Dungeon — v3.0 (branch `v.3_version`)
 
-Built from [`../idle-team-rpg-game-design.md`](../idle-team-rpg-game-design.md).
-Stack: npm workspaces · React 19 + Vite + Tailwind v4 · Phaser 3 · Express 5 · Prisma (MySQL, optional).
+Idle Dungeon · Endless Wave · NFT Hero Collector. Built from `GDD_Game_v3.0.md` and `UI_Design_v3.0.md`.
+Where v3.0 says nothing, the earlier Endless Wave design (first commit, v1) is kept.
 
-```
-packages/shared      constants (PROTOTYPE values live here), validation, utils (seeded RNG)
-packages/game-rules  pure, deterministic rules: data/ (heroes, areas, equipment), systems/, engine/ (combat, run)
-apps/api             Express API, server-authoritative (lazy run simulation from a server seed)
-apps/web             React screens + Phaser battle view that replays the same battles
-database/prisma      MySQL schema (used when DATABASE_URL is set; otherwise data/players.json)
-```
+Monorepo (npm workspaces):
+
+| Folder | What |
+|---|---|
+| `apps/web` | React 19 + Vite + Tailwind 4 + Phaser 3 client. The battle is the home screen; menus open as windows over it. |
+| `apps/api` | Express 5 API. Guest login (JWT). Saves to `apps/api/data/players/*.json` (or MySQL via Prisma). |
+| `packages/game-rules` | Deterministic rules shared by server and client: waves, combat, buffs, rewards, gacha, blacksmith. |
+| `packages/shared` | Constants, validation (zod), helpers. |
 
 ## Run
 
-```
+```bash
 npm install
-npm run dev:api      # http://localhost:4100
-npm run dev:web      # http://localhost:5180
-npm test             # game-rules tests
-node packages/game-rules/test/balance.js   # balance / wall report
+npm run dev:api     # http://localhost:4100
+npm run dev:web     # http://localhost:5180
+npm test            # rules tests
+npm run balance     # how far sample teams reach
 ```
 
-## What follows the GDD (confirmed decisions)
+Old saves (v1 or main-branch format) are rejected with 401; the client then returns to the title screen. Start a new guest.
 
-- Rarities Common / Uncommon / Epic / Legendary; max ★ 1 / 2 / 3 / 5 via duplicates; passives 1 / 1–2 / 2 / 3.
-- Stats HP, ATK, DEF, MATK, MDEF, Attack Speed. No crit, no elements. Physical (ATK vs DEF) and magic (MATK vs MDEF).
-- One active skill on a cooldown (no energy). Real-time auto battle, speed 1x / 2x / 3x, random targets.
-- KO with no revive, full HP after every battle. Waves follow immediately; HP and cooldowns carry over between waves.
-- Victory → rewards and auto-advance. Defeat → no rewards, retry the same stage from wave 1.
-- Stop takes effect after the current Stage. Offline progress is capped at 8 hours.
-- Linear stages in Areas (visual + monster pool only). The next Area opens after the final stage and Area Boss.
-  Bosses come with minions in the last wave and return later, scaled, with a stronger skill.
-- Monster level = stage. Rewards are EXP / Gold / Equipment only. EXP is equal for all deployed heroes and is lost at the level cap.
-- 6 equipment slots, 4 rarities; the weapon type sets ATK or MATK; armor = HP.
-  Affixes are weighted, have no duplicate type per item, roll low more often and stack additively.
-- Area item pools. Multiple drop rolls with a boss bonus. Legendary 6-piece sets: full-set bonus only, fixed + random affixes, separate roll.
-- Unlimited inventory with sort, filter, lock and bulk salvage. One owner per item, free equip, no loadouts, no comparison.
-- Team 3 → 12 slots on a 2×6 grid (position is presentation only).
+## What v3.0 changed (done)
 
-## PROTOTYPE placeholders (not decided by the GDD)
+- **Battle = home screen.** Top Bar has only profile, Gold and Settings. WAVE frame shows Wave, Best, Boss In, map name x/50 and 💀 for Nightmare. Speed x1/x2/x3, AUTO on/off.
+- **Left menu, 6 windows:** Heroes · Bag · Dungeon · Blacksmith · Shop · Market. The fight keeps running behind a window (dimmed); Esc, ✕ or a click outside closes it.
+- **Endless Run:** a wipe shows "ทีมพ่ายแพ้" for 1 s and goes back to Wave 1. AUTO on starts again at once; AUTO off waits for PLAY. Gold, items and EXP are credited each wave. No idle cap, no wave time limit.
+- **Run Buffs** every 12 waves: 3 choices, pick or skip, max 8 (replace one when full), Common/Uncommon, lost on wipe. 11 buffs in `packages/game-rules/data/buffs.js`.
+- **Changes during a Run** (team, enhance, equip, level-up) count from the next Run and show a ⏳ badge.
+- **All heroes are NFTs** (no Free/NFT split). **Gold is the only currency** (no Token, stones, tickets, stamina).
+- **Items: weapon + armor only** (no boots). Item enhance costs Gold only. Hero enhance = duplicate + Gold. Success 100/75/50/30%.
+- **Summon** with Gold only; 10-pull guarantees Rare+; pity 50 → Epic+.
+- **Bag** (new window): 50 slots, tabs and filters, ● new marker, shortcuts to the Blacksmith. Expansion is Phase 3.
+- **Dungeon:** Checkpoints at the start of each map (free); starting one ends the current Run after a confirm.
+- **Team slots** unlock by Best Wave (3 → 12). The Map Boss revives fallen heroes at 25% HP.
+- **Removed:** Elements, Quests, Leaderboard, Invite/Referral, Lobby.
+- **Market** is a Phase 3 preview only (Gold top-up with crypto, hero trading). No payment code exists.
 
-All in `packages/shared/constants/index.js` → `PROTOTYPE`. They are tuning stand-ins, not decisions.
+## PROTOTYPE placeholders (v3.0 leaves these open)
 
-| Topic | Placeholder |
-|---|---|
-| Team slot unlock (GDD 12.1, open question) | Stage-based: 3 slots at start, +1 at stage 10, 20 … 90 |
-| Level caps | C 20 · U 30 · E 45 · L 60 |
-| Star cost / bonus | ★n → ★n+1 costs n duplicates; +20% stats, +15% skill, +25% passive per ★ |
-| EXP curve | 40 × level^1.35 |
-| Stages | 20 per Area, 5 Areas (100 stages); waves 2 → 16; boss stages 10 and 20 |
-| Monster scaling | 0.8 × (1 + 0.16(L−1) + 0.0035(L−1)²) |
-| Rewards | 60 EXP / 15 Gold base × stage × area multipliers |
-| Drops | 2 rolls × 14% (+30% boss); set 0.8% (+5% boss); rarity weights per Area |
-| Main stats of Helmet / Gloves / Boots / Accessory | DEF / Attack Speed / MDEF / ATK+MATK |
-| Salvage reward | Gold (GDD defers the real reward) |
-| Summon | Gold only, 1 000 / 9 000 for 10; rates 60 / 30 / 8.5 / 1.5%; no pity |
-| Starting gold | 10 000 |
-| Wave timeout | 150 s per wave = defeat (a safety net against endless stalemates) |
-
-## Known design gaps to decide
-
-- **Stall loop.** With auto-retry, a team that hits a wall earns nothing until the player changes something.
-  The GDD has no farming of earlier stages (auto-advance only).
-- **Speed applies offline too.** A 3x run also simulates at 3x while away (capped at 8 h of real time).
-- Deferred by the GDD and not built: enhancement, comparison, auto salvage, dungeons, guild, player level, Web3.
+| Topic | What the code does now | Where |
+|---|---|---|
+| AUTO while offline | Restarts at once only if the player was seen within 30 s of the wipe; after an offline wipe the team waits and AUTO starts Wave 1 when the player comes back. | `systems/player.js` (`ONLINE_WINDOW_MS`) |
+| Bag full | New items turn into Gold (`ITEM_GOLD_VALUE`). | `systems/player.js` `creditLoot` |
+| Buff rates / stacking | Uncommon 30%; the same buff cannot be held twice. | `shared/constants` `BUFF_UNCOMMON_CHANCE`, `systems/buffs.js` |
+| Level-up during a Run | Applies from the next Run (like other changes). | `systems/player.js` |
+| Endless stall | No time limit; after 60 s monsters enrage +25% every 10 s, hard stop after 2000 s. | `engine/combat.js` |
+| Guest + all-NFT heroes | Guests get 3 starter heroes. (GDD 12.2 is still open.) | `systems/player.js` |
+| Balance | Starters Lv1 die ~W22–24 (target W30–50); Epic+ mid team ~W200. | `npm run balance` |
+| Prices | Summon 1,000 / 9,000 Gold; hero enhance 1,000×(plus+1); item enhance 500×(plus+1). | `shared/constants` |

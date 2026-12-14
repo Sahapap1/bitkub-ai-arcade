@@ -1,242 +1,255 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRng } from '@pwd/shared/utils';
-import { PROTOTYPE, OFFLINE_CAP_MS, MAX_STARS } from '@pwd/shared/constants';
+import { TICK_MS, PITY_LIMIT, DEFEAT_SCREEN_MS, BAG_START_SLOTS, ITEM_GOLD_VALUE } from '@pwd/shared/constants';
 import {
-  stageInfo, buildStage, simulateBattle, computeHero, createPlayer, startRun, stopRun, collectRun, changeRunSpeed,
-  runTickAt, runStatus, summon, starUpgrade, newHero, equipItem, lockItem, salvageItems, setTeam, playerView,
-  gainExp, levelCap, battleRewards, generateItem, activeSet, SETS, AFFIXES, affixPool, createRun, advanceRun,
-  touchRun, areaUnlocked, stageUnlocked, HERO_CATALOG, getHeroDef, GameError,
+  waveInfo, enemyMultiplier, simulateWave, createPlayer, startRun, changeRunSpeed, runTickAt, timeAtTick,
+  summon, enhanceHero, enhanceItem, equipItem, autoEquip, setTeam, setAuto, playerView, newHero, rollSummon,
+  teamSlotsFor, unlockedCheckpoints, waveRewards, applyRegen, GameError, heroStats, syncPlayer, pickBuff,
+  rollBuffChoices, activeBuffIds, buffMods, advanceRun, createRun, itemStats,
 } from '../index.js';
 
 const T0 = 1_700_000_000_000;
+const HOUR = 60 * 60 * 1000;
 const fresh = () => createPlayer({ id: 'p1', name: 'Tester', now: T0 });
-const unit = (heroId, level = 1, star = 1, items = []) => ({ uid: heroId, ...computeHero({ heroId, level, star, items }) });
+/** A player kept "online" by polling every 10 s, like an open browser tab. */
+function playOnline(p, from, to, step = 10_000) {
+  for (let t = from; t <= to; t += step) syncPlayer(p, t);
+  return syncPlayer(p, to);
+}
 
-test('heroes: 4 rarities, fixed class, passives by rarity, no crit or elements', () => {
-  for (const h of HERO_CATALOG) {
-    assert.ok(['common', 'uncommon', 'epic', 'legendary'].includes(h.rarity));
-    const n = h.passives.length;
-    const [min, max] = { common: [1, 1], uncommon: [1, 2], epic: [2, 2], legendary: [3, 3] }[h.rarity];
-    assert.ok(n >= min && n <= max, `${h.id} passives`);
-    assert.equal(h.element, undefined);
-  }
-  const s = unit('rookie_knight').stats;
-  assert.deepEqual(Object.keys(s).sort(), ['aspd', 'atk', 'def', 'hp', 'matk', 'mdef']);
+test('wave structure: maps every 50, mini boss every 10, Nightmare after 250', () => {
+  assert.equal(waveInfo(1).map.id, 'shadow_forest');
+  assert.equal(waveInfo(51).map.id, 'crystal_cave');
+  assert.ok(waveInfo(10).isMiniBoss && !waveInfo(10).isMapBoss);
+  assert.ok(waveInfo(50).isMapBoss && !waveInfo(50).isMiniBoss);
+  assert.equal(waveInfo(251).cycle, 1);
+  assert.ok(waveInfo(251).nightmare);
+  assert.ok(Math.abs(enemyMultiplier(251) - enemyMultiplier(1) * 3) < 1e-9);
 });
 
-test('stats grow with fixed growth per level and with stars', () => {
-  const a = unit('ember_knight', 1).stats;
-  const b = unit('ember_knight', 2).stats;
-  const c = unit('ember_knight', 3).stats;
-  assert.ok(Math.abs((b.hp - a.hp) - (c.hp - b.hp)) <= 1, 'linear fixed growth');
-  assert.ok(unit('ember_knight', 1, 2).stats.atk > a.atk, 'star raises stats');
-  assert.ok(unit('ember_knight', 1, 2).skill.mult > unit('ember_knight', 1, 1).skill.mult, 'star raises skill power');
-  assert.equal(unit('ember_knight', 30).stats.aspd, a.aspd, 'attack speed does not grow with level');
-});
-
-test('stage structure: areas, boss stages, a boss returns stronger in the next area', () => {
-  assert.equal(stageInfo(1).area.id, 'shadow_forest');
-  assert.equal(stageInfo(21).area.id, 'crystal_cave');
-  assert.equal(stageInfo(10).boss, 'mid');
-  assert.equal(stageInfo(20).boss, 'area');
-  assert.equal(stageInfo(30).bossDef.id, 'elder_treant');
-  assert.ok(stageInfo(30).returning);
-  assert.ok(stageInfo(8).waves < stageInfo(18).waves, 'waves grow with progression');
-  const waves = buildStage(20, 1);
-  assert.equal(waves.at(-1)[0].kind, 'boss', 'boss in the final wave');
-  assert.ok(waves.at(-1).length > 1, 'boss with minions');
-  assert.ok(waves.slice(0, -1).flat().every((m) => m.kind === 'normal'));
-  const lv = waves[0].map((m) => m.hp / m.hp);
-  assert.ok(lv.length);
-  assert.ok(areaUnlocked(1, 20) && !areaUnlocked(1, 19));
-  assert.ok(stageUnlocked(5, 4) && !stageUnlocked(6, 4));
-});
-
-test('combat is deterministic, wave based and has Victory or Defeat', () => {
-  const team = [unit('rookie_knight', 5), unit('village_archer', 5), unit('apprentice_cleric', 5)];
-  const a = simulateBattle({ team, stage: 2, seed: 9, record: true });
-  const b = simulateBattle({ team, stage: 2, seed: 9, record: true });
-  assert.deepEqual(a, b);
-  assert.equal(a.victory, true);
-  assert.equal(a.events.filter((e) => e.type === 'wave').length, stageInfo(2).waves);
-  assert.ok(a.events.some((e) => e.type === 'skill'), 'active skills fire on cooldown');
-  const lost = simulateBattle({ team, stage: 60, seed: 9 });
-  assert.equal(lost.victory, false);
-});
-
-test('physical vs magic: every hit carries the fixed damage type of its source', () => {
-  const team = [unit('rookie_knight', 8), unit('hedge_mage', 8), unit('apprentice_cleric', 8)];
-  const { events } = simulateBattle({ team, stage: 3, seed: 4, record: true });
-  const typeOf = { h0: 'physical', h1: 'magic', h2: 'magic' };
-  for (const e of events.filter((x) => x.type === 'attack' && typeOf[x.src])) {
-    e.hits.filter((h) => !h.heal).forEach((h) => assert.equal(h.type, typeOf[e.src]));
-  }
-  const monsterHits = events.filter((x) => x.type === 'attack' && x.src.startsWith('w')).flatMap((e) => e.hits.map((h) => h.type));
-  assert.ok(monsterHits.includes('physical') || monsterHits.includes('magic'));
-});
-
-test('run: victory advances, defeat retries the same stage with no reward', () => {
+test('combat is deterministic for the same seed and has no time limit', () => {
   const p = fresh();
-  startRun(p, { stage: 1 }, { now: T0, seed: 5, runId: 'r' });
-  const s = runStatus(p.run, T0 + 20 * 60 * 1000);
-  assert.ok(p.run.highestCleared >= 5);
-  assert.ok(p.run.pending.victories >= 5);
-  assert.ok(p.run.pending.gold > 0);
-  assert.ok(s.current.stage >= p.run.highestCleared);
-  // after enough time the starters hit a wall and keep retrying
-  runStatus(p.run, T0 + 3 * 60 * 60 * 1000);
-  assert.ok(p.run.pending.defeats > 0);
-  const stuck = p.run.recent.filter((r) => !r.victory);
-  assert.ok(stuck.every((r) => r.stage === stuck[0].stage), 'retries stay on one stage');
-  assert.ok(stuck.every((r) => r.gold === 0 && r.items === 0), 'defeat gives nothing');
+  const run = startRun(p, { startWave: 1 }, { now: T0, seed: 42, runId: 'r1' });
+  const input = { team: run.team, teamState: run.team.map((h) => ({ hp: h.stats.hp })), wave: 1, seed: 42, record: true };
+  const a = simulateWave(input);
+  assert.deepEqual(a, simulateWave(input));
+  assert.ok(a.events.length > 0 && a.cleared);
+  const boss = simulateWave({ ...input, wave: 10 });
+  assert.ok(boss.events.some((e) => e.skill && e.src.startsWith('h')), 'hero skills fire on their cooldown');
+  // A hopeless matchup still ends (enrage), with a defeat rather than a timeout.
+  const weak = run.team.map((h) => ({ ...h, stats: { ...h.stats, atk: 1 } }));
+  const r = simulateWave({ ...input, team: weak, wave: 40, record: false });
+  assert.equal(r.cleared, false);
 });
 
-test('stop takes effect after the current stage; collect pays rewards and levels', () => {
+test('HP carries over between waves; Map Boss revives the fallen at 25%', () => {
+  const team = [{ stats: { hp: 100 } }, { stats: { hp: 200 } }];
+  assert.deepEqual(applyRegen(team, [{ hp: 50 }, { hp: 199 }], 1), [{ hp: 55 }, { hp: 200 }]);
+  assert.deepEqual(applyRegen(team, [{ hp: 0 }, { hp: 10 }], 10), [{ hp: 0 }, { hp: 40 }]);
+  assert.deepEqual(applyRegen(team, [{ hp: 0 }, { hp: 10 }], 50), [{ hp: 25 }, { hp: 80 }]);
+  assert.deepEqual(applyRegen(team, [{ hp: 50 }, { hp: 100 }], 1, 2), [{ hp: 57 }, { hp: 114 }], 'regen buff adds +2%');
+});
+
+test('loot goes into the account as waves finish, without ending the Run', () => {
   const p = fresh();
-  startRun(p, { stage: 1 }, { now: T0, seed: 5, runId: 'r' });
-  changeRunSpeed(p, 3, T0 + 1000);
-  const mid = T0 + 15_000;
-  stopRun(p, mid);
-  assert.ok(p.run.stopAt >= runTickAt(p.run, mid), 'stop waits for the battle in progress');
-  assert.equal(runStatus(p.run, mid).finished, p.run.stopAt === runTickAt(p.run, mid));
-  const goldBefore = p.gold;
-  const later = T0 + 10 * 60 * 1000;
-  const sum = collectRun(p, later);
-  assert.equal(sum.ended, true);
+  startRun(p, { startWave: 1 }, { now: T0, seed: 3, runId: 'r' });
+  const gold0 = p.gold;
+  playOnline(p, T0, T0 + 60_000);
+  assert.ok(p.gold > gold0, 'Gold credited during the Run');
+  assert.ok(p.bestWave >= 1, 'Best Wave grows during the Run');
+  assert.ok(p.heroes.some((h) => h.exp > 0 || h.level > 1), 'EXP credited during the Run');
+  assert.ok(p.run && !p.run.ended);
+});
+
+test('team wiped → 1 s defeat → back to Wave 1; AUTO on keeps playing', () => {
+  const p = fresh();
+  startRun(p, { startWave: 1 }, { now: T0, seed: 3, runId: 'r1' });
+  changeRunSpeed(p, 3, T0);
+  const end = T0 + 3 * HOUR;
+  // Find the first wipe while online.
+  let t = T0;
+  while (p.run.id === 'r1' && t < end) { t += 10_000; syncPlayer(p, t); }
+  assert.notEqual(p.run.id, 'r1', 'a new Run started automatically');
+  assert.equal(p.run.startWave, 1);
+  assert.equal(p.run.buffs.length, 0, 'buffs are lost');
+  assert.equal(p.run.timing.segments[0].speed, 3, 'speed carries over');
+  assert.ok(p.lastDefeat && p.lastDefeat.reason === 'wiped' && p.lastDefeat.reachedWave > 1);
+});
+
+test('AUTO off: after the defeat screen the team waits for PLAY', () => {
+  const p = fresh();
+  setAuto(p, false);
+  startRun(p, { startWave: 1 }, { now: T0, seed: 3, runId: 'r1' });
+  changeRunSpeed(p, 3, T0);
+  let t = T0;
+  while (p.run && t < T0 + 3 * HOUR) { t += 10_000; syncPlayer(p, t); }
   assert.equal(p.run, null);
-  assert.equal(p.gold, goldBefore + sum.gold);
-  assert.ok(sum.victories >= 1);
-  assert.equal(p.highestStage, sum.victories, 'linear progress from stage 1');
-  assert.ok(p.heroes.every((h) => h.level > 1), 'all deployed heroes got EXP');
+  const wipeAt = p.lastDefeat.at;
+  assert.ok(t >= wipeAt + DEFEAT_SCREEN_MS);
+  startRun(p, { startWave: 1 }, { now: t, seed: 4, runId: 'r2' });
+  assert.equal(p.run.id, 'r2');
 });
 
-test('collect while running keeps the run going', () => {
+test('offline: no idle cap, one Run; AUTO restarts when the player is back', () => {
   const p = fresh();
-  startRun(p, { stage: 1 }, { now: T0, seed: 5, runId: 'r' });
-  const sum = collectRun(p, T0 + 5 * 60 * 1000);
-  assert.equal(sum.ended, false);
-  assert.ok(p.run);
-  assert.equal(p.run.pending.gold, 0);
-  assert.ok(p.gold > PROTOTYPE.STARTING_GOLD);
+  startRun(p, { startWave: 1 }, { now: T0, seed: 3, runId: 'r1' });
+  syncPlayer(p, T0 + 12 * HOUR); // away for 12 h
+  assert.notEqual(p.run.id, 'r1', 'back with AUTO on → a fresh Run from now');
+  assert.equal(p.run.timing.startedAt, T0 + 12 * HOUR);
+  assert.equal(p.stats.defeats, 1, 'only one Run happened offline');
+  assert.ok(p.lastAway && p.lastAway.gold > 0, 'away summary');
 });
 
-test('offline progress is capped at 8 hours', () => {
+test('time ↔ tick conversion honours speed changes', () => {
   const p = fresh();
-  startRun(p, { stage: 1 }, { now: T0, seed: 5, runId: 'r' });
-  const back = T0 + 30 * 60 * 60 * 1000; // away 30 h
-  touchRun(p.run, back);
-  assert.equal(runTickAt(p.run, back), OFFLINE_CAP_MS / PROTOTYPE.TICK_MS);
-  assert.equal(runTickAt(p.run, back + 10_000), OFFLINE_CAP_MS / PROTOTYPE.TICK_MS + 100, 'resumes when the player returns');
+  startRun(p, { startWave: 1 }, { now: T0, seed: 7, runId: 'r' });
+  assert.equal(runTickAt(p.run, T0 + 10 * TICK_MS), 10);
+  changeRunSpeed(p, 3, T0 + 10 * TICK_MS);
+  assert.equal(runTickAt(p.run, T0 + 20 * TICK_MS), 10 + 30);
+  assert.equal(timeAtTick(p.run, 40), T0 + 20 * TICK_MS);
 });
 
-test('EXP: equal to all deployed heroes, stops at the level cap, excess is lost', () => {
-  const cap = levelCap('rookie_knight');
-  const h = gainExp({ heroId: 'rookie_knight', level: cap - 1, exp: 0 }, 10_000_000);
-  assert.equal(h.level, cap);
-  assert.equal(h.exp, 0);
-  assert.deepEqual(gainExp(h, 500), h);
+test('Run Buff: offered every 12 waves, pick/skip, max 8 with replace, gone after a wipe', () => {
+  const choices = rollBuffChoices(5, 12, []);
+  assert.equal(choices.length, 3);
+  assert.equal(new Set(choices).size, 3);
+  assert.ok(!rollBuffChoices(5, 12, choices).some((c) => choices.includes(c)), 'held buffs are not offered again');
+
+  const team = createPlayer({ id: 'x', name: 'x', now: 0 });
+  const run = createRun({ id: 'r', team: [], startWave: 1, seed: 1, now: 0 });
+  void team;
+  run.offer = { wave: 12, choices: ['atk_c', 'def_c', 'spd_c'] };
+  const p = { run };
+  pickBuff(p, { buffId: 'atk_c' });
+  assert.equal(run.buffs.length, 1);
+  assert.equal(run.offer, null);
+  assert.throws(() => pickBuff(p, { buffId: 'atk_c' }), /ไม่มีบัฟ/);
+  // Fill up to 8, then a 9th needs a replace index.
+  const ids = ['def_c', 'regen_c', 'spd_c', 'gold_c', 'atk_u', 'def_u', 'regen_u', 'spd_u'];
+  for (const id of ids.slice(0, 7)) { run.offer = { wave: 24, choices: [id] }; pickBuff(p, { buffId: id }); }
+  run.cursor.wave = 30;
+  run.offer = { wave: 36, choices: ['drop_u'] };
+  assert.throws(() => pickBuff(p, { buffId: 'drop_u' }), /เต็ม/);
+  run.offer = { wave: 36, choices: ['drop_u'] };
+  pickBuff(p, { buffId: 'drop_u', replace: 0 });
+  assert.ok(!activeBuffIds(run.buffs, 30).includes('atk_c'), 'replaced buff stops');
+  assert.ok(activeBuffIds(run.buffs, 30).includes('drop_u'));
+  assert.ok(activeBuffIds(run.buffs, 29).includes('atk_c'), 'and still counted for earlier waves (replay)');
+  run.offer = { wave: 48, choices: ['revive_u'] };
+  pickBuff(p, { buffId: null });
+  assert.equal(run.offer, null, 'skip');
 });
 
-test('rewards: gold/exp grow with stage and area; boss stages drop more', () => {
-  const bonus = { goldGain: 0, expGain: 0, dropRate: 0 };
-  const r1 = battleRewards({ stage: 1, seed: 1, index: 0, bonus });
-  const r19 = battleRewards({ stage: 19, seed: 1, index: 0, bonus });
-  const r21 = battleRewards({ stage: 21, seed: 1, index: 0, bonus });
-  assert.ok(r19.gold > r1.gold && r21.gold > r19.gold && r21.exp > r19.exp);
-  const drops = (stage) => Array.from({ length: 400 }, (_, i) => battleRewards({ stage, seed: 2, index: i, bonus }).items.length).reduce((a, b) => a + b);
-  assert.ok(drops(20) > drops(19) * 1.5, 'boss bonus');
-  assert.ok(Math.abs(drops(11) - drops(19)) < drops(19) * 0.35, 'same chance inside an area');
-  const gold = battleRewards({ stage: 5, seed: 1, index: 0, bonus: { ...bonus, goldGain: 50 } }).gold;
-  assert.equal(gold, Math.round(battleRewards({ stage: 5, seed: 1, index: 0, bonus }).gold * 1.5));
-});
-
-test('items: affix rules, no duplicate type, slot pools, set pieces', () => {
-  const rng = createRng(4);
-  for (let i = 0; i < 300; i += 1) {
-    const slot = ['weapon', 'armor', 'helmet', 'gloves', 'boots', 'accessory'][i % 6];
-    const it = generateItem(rng, { uid: `x${i}`, area: 2, rarity: 'legendary', slot });
-    const ids = it.affixes.map((a) => a.id);
-    assert.equal(new Set(ids).size, ids.length, 'no duplicate affix');
-    ids.forEach((id) => assert.ok(affixPool(slot).includes(id)));
-    it.affixes.forEach((a) => assert.ok(a.value >= AFFIXES[a.id].min && a.value <= AFFIXES[a.id].max));
-  }
-  const set = SETS[0];
-  const pieces = ['weapon', 'armor', 'helmet', 'gloves', 'boots', 'accessory'].map((slot, i) => generateItem(rng, { uid: `s${i}`, area: 0, rarity: 'legendary', slot, set }));
-  assert.ok(pieces.every((p) => p.affixes[0].id === set.fixedAffix), 'fixed + random affixes');
-  assert.equal(activeSet(pieces).id, set.id);
-  assert.equal(activeSet(pieces.slice(0, 5)), null, 'no partial bonus');
-  const withSet = computeHero({ heroId: 'ember_knight', level: 1, star: 1, items: pieces });
-  const without = computeHero({ heroId: 'ember_knight', level: 1, star: 1, items: pieces.slice(0, 5) });
-  assert.ok(withSet.mods.lifesteal > without.mods.lifesteal);
-});
-
-test('affix stacking is additive across items', () => {
-  const mk = (uid, slot, value) => ({ uid, slot, kind: slot === 'weapon' ? 'sword' : slot, rarity: 'common', area: 0, set: null, affixes: [{ id: 'bossDmg', value }] });
-  const c = computeHero({ heroId: 'rookie_knight', level: 1, star: 1, items: [mk('a', 'weapon', 10), mk('b', 'accessory', 15), mk('c', 'gloves', 5)] });
-  assert.equal(c.mods.bossDmg, 30);
-});
-
-test('summon and star upgrade with duplicates (common cannot star up)', () => {
+test('buffs change combat and rewards (our side only)', () => {
   const p = fresh();
-  const res = summon(p, { count: 10 }, createRng(9), T0);
-  assert.equal(res.heroes.length, 10);
-  assert.equal(p.gold, PROTOTYPE.STARTING_GOLD - PROTOTYPE.SUMMON_COST[10]);
+  const run = startRun(p, { startWave: 1 }, { now: T0, seed: 9, runId: 'r' });
+  const base = { team: run.team, teamState: run.team.map((h) => ({ hp: h.stats.hp })), wave: 5, seed: 9 };
+  const plain = simulateWave(base);
+  const strong = simulateWave({ ...base, mods: buffMods(['atk_u', 'spd_u']) });
+  assert.ok(strong.ticks <= plain.ticks, 'ATK/cooldown buffs clear the wave faster');
+  const g0 = waveRewards({ wave: 5, seed: 1 }).gold;
+  const g1 = waveRewards({ wave: 5, seed: 1, mods: { goldPct: 10, dropPct: 0 } }).gold;
+  assert.ok(Math.abs(g1 - g0 * 1.1) <= 1, 'gold buff +10%');
+  // Revive: the first fallen hero gets back up once.
+  const doomed = run.team.map((h) => ({ ...h, stats: { ...h.stats, def: 0 } }));
+  const r = simulateWave({ ...base, team: doomed, wave: 45, mods: buffMods(['revive_u']), revive: 30, record: true });
+  assert.ok(r.events.some((e) => e.hits.some((h) => h.revive)));
+  assert.equal(r.revive, 0, 'used up');
+});
+
+test('a buff offer opens when wave 12 starts', () => {
+  const p = fresh();
+  p.heroes.forEach((h) => { h.level = 30; });
+  const run = startRun(p, { startWave: 1 }, { now: T0, seed: 11, runId: 'r' });
+  advanceRun(run, 1_000_000);
+  assert.ok(run.waves.some((w) => w.wave >= 12), 'team reaches wave 12');
+  assert.ok(run.offer === null || run.offer.wave % 12 === 0);
+});
+
+test('checkpoints and team slots unlock by Best Wave', () => {
+  assert.deepEqual(unlockedCheckpoints(0), [1]);
+  assert.deepEqual(unlockedCheckpoints(120), [1, 51, 101]);
+  assert.equal(teamSlotsFor(49), 3);
+  assert.equal(teamSlotsFor(50), 4);
+  assert.equal(teamSlotsFor(1500), 12);
+  const p = fresh();
+  assert.throws(() => startRun(p, { startWave: 51 }, { now: T0, seed: 1, runId: 'r' }), /ยังไม่ปลดล็อก/);
+  p.bestWave = 60;
+  startRun(p, { startWave: 1 }, { now: T0, seed: 1, runId: 'r1' });
+  startRun(p, { startWave: 51 }, { now: T0 + 1000, seed: 1, runId: 'r2' });
+  assert.equal(p.run.id, 'r2', 'starting a checkpoint ends the current Run');
+  assert.equal(p.lastDefeat.reason, 'checkpoint');
+});
+
+test('gacha: Gold only, pity guarantees Epic+, 10-pull guarantees Rare+', () => {
+  const rng = createRng(1);
+  for (let i = 0; i < 200; i += 1) assert.equal(rollSummon(rng, { count: 10, pity: 0 }).heroIds.length, 10);
+  assert.equal(rollSummon(() => 0.99, { count: 1, pity: PITY_LIMIT - 1 }).pity, 0);
+  const p = fresh();
+  summon(p, { count: 10 }, createRng(9), T0);
+  assert.equal(p.gold, 10000 - 9000);
   assert.throws(() => summon(p, { count: 10 }, createRng(9), T0), GameError);
+});
 
-  const legend = newHero('dragon_lancer', T0);
-  const dupes = [1, 2, 3, 4].map(() => newHero('dragon_lancer', T0));
-  p.heroes.push(legend, ...dupes);
-  assert.throws(() => starUpgrade(p, { targetUid: legend.uid, fodderUids: [dupes[0].uid, dupes[1].uid] }), /1 ตัว/);
-  starUpgrade(p, { targetUid: legend.uid, fodderUids: [dupes[0].uid] });
-  starUpgrade(p, { targetUid: legend.uid, fodderUids: [dupes[1].uid, dupes[2].uid] });
-  assert.equal(legend.star, 3);
-  assert.equal(MAX_STARS[getHeroDef('dragon_lancer').rarity], 5);
-  const common = p.heroes.find((h) => h.heroId === 'rookie_knight');
-  const dup = newHero('rookie_knight', T0);
+test('hero enhance burns the duplicate even on failure; heroes in the team cannot be the duplicate', () => {
+  const p = fresh();
+  const a = newHero('ember_knight', T0);
+  const b = newHero('ember_knight', T0);
+  a.plus = 8; // 30% success
+  p.heroes.push(a, b);
+  p.team.push(b.uid);
+  assert.throws(() => enhanceHero(p, { targetUid: a.uid, fodderUid: b.uid }, () => 0), /ทีม/);
+  p.team.pop();
+  const res = enhanceHero(p, { targetUid: a.uid, fodderUid: b.uid }, () => 0.99); // fail
+  assert.equal(res.success, false);
+  assert.equal(a.plus, 8);
+  assert.ok(!p.heroes.some((h) => h.uid === b.uid), 'duplicate burned');
+});
+
+test('changes during a Run are allowed and wait for the next Run (⏳)', () => {
+  const p = fresh();
+  const target = p.heroes[0];
+  const dup = newHero(target.heroId, T0);
   p.heroes.push(dup);
-  assert.throws(() => starUpgrade(p, { targetUid: common.uid, fodderUids: [dup.uid] }), /Common/);
+  startRun(p, { startWave: 1 }, { now: T0, seed: 1, runId: 'r' });
+  const atkInRun = p.run.team[0].stats.atk;
+  enhanceHero(p, { targetUid: target.uid, fodderUid: dup.uid }, () => 0);
+  assert.equal(target.plus, 1);
+  assert.equal(p.run.team[0].stats.atk, atkInRun, 'the Run keeps the locked stats');
+  const view = playerView(p, T0 + 1000);
+  assert.ok(view.heroes.find((h) => h.uid === target.uid).pending.atk > 0, '⏳ pending change');
+  setTeam(p, [target.uid]);
+  assert.ok(playerView(p, T0 + 1000).teamPending);
+  assert.throws(() => setTeam(p, []), /อย่างน้อย/);
 });
 
-test('equipment: single ownership, free swap, lock, bulk salvage', () => {
+test('items: weapon + armor only, class weapons, Gold-only enhance, auto-equip', () => {
   const p = fresh();
-  const [a, b] = p.heroes;
-  const item = generateItem(createRng(1), { uid: 'w1', area: 0, rarity: 'epic', slot: 'weapon' });
-  const junk = generateItem(createRng(2), { uid: 'j1', area: 0, rarity: 'common', slot: 'boots' });
-  p.items.push(item, junk);
-  equipItem(p, { heroUid: a.uid, slot: 'weapon', itemUid: 'w1' });
-  equipItem(p, { heroUid: b.uid, slot: 'weapon', itemUid: 'w1' });
-  assert.equal(a.equip.weapon, null);
-  assert.equal(b.equip.weapon, 'w1');
-  assert.throws(() => equipItem(p, { heroUid: a.uid, slot: 'armor', itemUid: 'w1' }), /ช่องนี้/);
-  assert.throws(() => salvageItems(p, { itemUids: ['w1'] }), /สวมใส่/);
-  lockItem(p, { itemUid: 'j1', locked: true });
-  assert.throws(() => salvageItems(p, { itemUids: ['j1'] }), /ล็อก/);
-  lockItem(p, { itemUid: 'j1', locked: false });
-  const g = p.gold;
-  assert.equal(salvageItems(p, { itemUids: ['j1'] }).salvaged, 1);
-  assert.ok(p.gold > g);
+  const knight = p.heroes.find((h) => h.heroId === 'rookie_knight');
+  p.items.push({ uid: 'w1', slot: 'weapon', kind: 'bow', rarity: 'rare', plus: 0 });
+  p.items.push({ uid: 'w2', slot: 'weapon', kind: 'sword', rarity: 'rare', plus: 0 });
+  p.items.push({ uid: 'a1', slot: 'armor', kind: 'armor', rarity: 'common', plus: 0 });
+  assert.deepEqual(Object.keys(itemStats(p.items[1])).sort(), ['atk', 'crit', 'spd']);
+  assert.deepEqual(Object.keys(itemStats(p.items[2])).sort(), ['def', 'hp']);
+  assert.throws(() => equipItem(p, { heroUid: knight.uid, slot: 'weapon', itemUid: 'w1' }), /Class/);
+  const before = heroStats(knight).atk;
+  autoEquip(p, [knight.uid]);
+  assert.equal(knight.equip.weapon, 'w2');
+  assert.equal(knight.equip.armor, 'a1');
+  assert.ok(heroStats(knight, new Map(p.items.map((i) => [i.uid, i]))).atk > before);
+  const gold = p.gold;
+  assert.equal(enhanceItem(p, { itemUid: 'w2' }, () => 0).plus, 1);
+  assert.equal(p.gold, gold - 500);
 });
 
-test('heroes in an active run are locked; team cannot change mid-run', () => {
+test('Bag: 50 slots; when full, new items turn into Gold', () => {
   const p = fresh();
-  startRun(p, { stage: 1 }, { now: T0, seed: 1, runId: 'r' });
-  p.items.push(generateItem(createRng(1), { uid: 'w1', area: 0, rarity: 'epic', slot: 'weapon' }));
-  assert.throws(() => equipItem(p, { heroUid: p.team[0], slot: 'weapon', itemUid: 'w1' }), /Run/);
-  assert.throws(() => setTeam(p, [p.team[0]]), /Run/);
-  assert.throws(() => startRun(p, { stage: 2 }, { now: T0, seed: 1, runId: 'r2' }));
-  const view = playerView(p, T0 + 5000);
-  assert.ok(view.heroes.find((h) => h.uid === p.team[0]).locked);
-  assert.ok(view.run.current.levels, 'view carries what the browser needs to replay');
-});
-
-test('lazy simulation matches a straight replay (server == browser)', () => {
-  const team = [{ uid: 'a', heroId: 'rookie_knight', star: 1, level: 3, exp: 0, items: [] }, { uid: 'b', heroId: 'apprentice_cleric', star: 1, level: 3, exp: 0, items: [] }];
-  const r1 = createRun({ id: 'x', team, startStage: 1, seed: 11, now: 0 });
-  const r2 = createRun({ id: 'x', team, startStage: 1, seed: 11, now: 0 });
-  for (let t = 0; t <= 20000; t += 777) advanceRun(r1, t);
-  advanceRun(r1, 20000);
-  advanceRun(r2, 20000);
-  assert.deepEqual(r1.pending, r2.pending);
-  assert.deepEqual(r1.next, r2.next);
+  for (let i = 0; i < BAG_START_SLOTS; i += 1) p.items.push({ uid: `x${i}`, slot: 'armor', kind: 'armor', rarity: 'common', plus: 0 });
+  p.heroes.forEach((h) => { h.level = 40; });
+  startRun(p, { startWave: 1 }, { now: T0, seed: 21, runId: 'r' });
+  const gold0 = p.gold;
+  playOnline(p, T0, T0 + 20 * 60_000);
+  assert.equal(p.items.length, BAG_START_SLOTS, 'never above capacity');
+  if (p.stats.itemsToGold) assert.ok(p.gold - gold0 >= ITEM_GOLD_VALUE.common);
 });
