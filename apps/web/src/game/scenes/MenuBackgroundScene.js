@@ -1,9 +1,11 @@
 import Phaser from 'phaser';
-import { createBackdrop } from '../backgrounds/backdrop.js';
+import { createBackdrop, preloadBackdrops } from '../backgrounds/backdrop.js';
 
 /** Slowly scrolling map background behind the lobby/menus (UI doc 1.2). */
 export default class MenuBackgroundScene extends Phaser.Scene {
   constructor() { super('menu-bg'); }
+
+  preload() { preloadBackdrops(this); }
 
   create() {
     this.backdrop = null;

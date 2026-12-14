@@ -1,0 +1,596 @@
+{
+  "round": 3,
+  "at": 1797264631,
+  "elapsedMin": 12.99,
+  "budgetMin": 90,
+  "pct": 14,
+  "phase": "build",
+  "verdict": "NOT DONE at 14 %: 7 open, first: flat light: 0.7 stops, floor 61 % of the key (play-band light p10 0.37, p90 0.61): the amb; 59 min of look rounds left, capture from min 72",
+  "nextRoundAt": 21,
+  "clock": "D:\\Project\\bitkub-ai-arcade\\pixel-wave-dungeon\\art\\.t0",
+  "kind": "still",
+  "kindFrom": "DECISIONS.md",
+  "open": [
+    {
+      "id": "flat-light",
+      "text": "flat light: 0.7 stops, floor 61 % of the key (play-band light p10 0.37, p90 0.61): the ambient does the key's job. Lower the ambient, raise the key or add a pool, until the light view alone shows the picture (light.md).",
+      "ref": "ref.mjs light 10",
+      "short": "flat light: 0.7 stops, floor 61 % of the key (play-band light p…"
+    },
+    {
+      "id": "flat-plane",
+      "text": "FLAT PLANE — play: 24 % of its px carry a normal (under 25 %), its light spans 0.7 stops: the flat parts take one light value. Give every surface on it a FORM (a pitched or yawed plane, a round, a ridged or facet modifier: formPlane, formRound, formRidged) so each px carries a normal and the key models it (surfaces.md, light.md).",
+      "ref": "ref.mjs light 12",
+      "short": "FLAT PLANE — play: 24 % of its px carry a normal (under 25 %), …"
+    },
+    {
+      "id": "two-values",
+      "text": "two-values — the mid plane (centre, 11 % of the frame): its light spans 0.31 stops (a flat face: 20 % of its px carry a normal) (a lit and a shade side: 0.5 or more): a mass over 2.5 % of the frame shows a lit and a shade side in the light view; a lone face gets relief, ridges or a second surface (ref.mjs surfaces 10)",
+      "ref": "ref.mjs surfaces 10",
+      "short": "two-values the mid plane, centre, 11 % of the frame: its light spans 0.31 stops, a flat face: 20 % of its px carry a normal, a lit and a shade side: 0.5 or more"
+    },
+    {
+      "id": "sky-built",
+      "text": "look sky-built: not ticked",
+      "ref": "ref.mjs scenes 8.9",
+      "short": "sky-built not ticked"
+    },
+    {
+      "id": "own-shadow",
+      "text": "look own-shadow: not ticked",
+      "ref": "ref.mjs light 22",
+      "short": "own-shadow not ticked"
+    },
+    {
+      "id": "reads-at-1x",
+      "text": "look reads-at-1x: not ticked",
+      "ref": "ref.mjs translate 4",
+      "short": "reads-at-1x not ticked"
+    },
+    {
+      "id": "ground-face",
+      "text": "look ground-face: not ticked",
+      "ref": "ref.mjs surfaces 8",
+      "short": "ground-face not ticked"
+    }
+  ],
+  "shares": {
+    "flat-light": 21.11,
+    "flat-plane": 21.11,
+    "two-values": 11
+  },
+  "look": {
+    "rows": [
+      {
+        "id": "two-values",
+        "ok": false,
+        "measure": "the mid plane (centre, 11 % of the frame): its light spans 0.31 stops (a flat face: 20 % of its px carry a normal) (a lit and a shade side: 0.5 or more)"
+      },
+      {
+        "id": "headroom",
+        "ok": true,
+        "measure": "3.0 % of the lit px at litClamp 0.7, their commonest colour #ff7a1c 68 % of them and 1.1 % of the frame; 1.2 % of the lit px at light 2 or more, their commonest colour #ff6a10 49 % of them and 0.3 % of the frame (one colour: under 30 % of them, or under 2.5 % of the frame); per surface, none reaches the clamp (one colour at the clamp: under 60 % of a surface's lit side, or under 1 % of the frame)"
+      },
+      {
+        "id": "plane-shares",
+        "ok": true,
+        "measure": "play 21.1 %, mid 21.1 %, far 9.5 %, sky 48.2 %"
+      },
+      {
+        "id": "lamp-ramps",
+        "ok": true,
+        "measure": "prelut and final keep their hues (the largest area that moves: 0 px, limit 17), lamp emissive 110, lamp emissive 100, lights.dither 0.02, no pale pool loses its hue (the largest such area: 0 px, limit 68), no glow ends in a hard edge over the lit cap (0 px together, limit 17), no glow is cut into rings over the sky or a flat plane behind (0 px together, limit 17), no light is ringed (1 thin band the snap made on 4 of a light's 32 rays, 3 at most); a glow over a formed plane behind was not read for rings (6585 px with a normal inside a lamp's radius: a band there can be the form's own)"
+      },
+      {
+        "id": "lone-px",
+        "ok": true,
+        "measure": "0.0 % (limit 1 %)"
+      }
+    ],
+    "items": [
+      {
+        "id": "two-values",
+        "state": "fail",
+        "measure": "the mid plane (centre, 11 % of the frame): its light spans 0.31 stops (a flat face: 20 % of its px carry a normal) (a lit and a shade side: 0.5 or more)"
+      },
+      {
+        "id": "headroom",
+        "state": "ok",
+        "measure": "3.0 % of the lit px at litClamp 0.7, their commonest colour #ff7a1c 68 % of them and 1.1 % of the frame; 1.2 % of the lit px at light 2 or more, their commonest colour #ff6a10 49 % of them and 0.3 % of the frame (one colour: under 30 % of them, or under 2.5 % of the frame); per surface, none reaches the clamp (one colour at the clamp: under 60 % of a surface's lit side, or under 1 % of the frame)"
+      },
+      {
+        "id": "plane-shares",
+        "state": "ok",
+        "measure": "play 21.1 %, mid 21.1 %, far 9.5 %, sky 48.2 %"
+      },
+      {
+        "id": "sky-built",
+        "state": "open",
+        "measure": ""
+      },
+      {
+        "id": "lamp-ramps",
+        "state": "ok",
+        "measure": "prelut and final keep their hues (the largest area that moves: 0 px, limit 17), lamp emissive 110, lamp emissive 100, lights.dither 0.02, no pale pool loses its hue (the largest such area: 0 px, limit 68), no glow ends in a hard edge over the lit cap (0 px together, limit 17), no glow is cut into rings over the sky or a flat plane behind (0 px together, limit 17), no light is ringed (1 thin band the snap made on 4 of a light's 32 rays, 3 at most); a glow over a formed plane behind was not read for rings (6585 px with a normal inside a lamp's radius: a band there can be the form's own)"
+      },
+      {
+        "id": "own-shadow",
+        "state": "open",
+        "measure": ""
+      },
+      {
+        "id": "reads-at-1x",
+        "state": "open",
+        "measure": ""
+      },
+      {
+        "id": "ground-face",
+        "state": "open",
+        "measure": ""
+      },
+      {
+        "id": "lone-px",
+        "state": "ok",
+        "measure": "0.0 % (limit 1 %)"
+      }
+    ]
+  },
+  "complete": null,
+  "converged": null,
+  "change": 12.789,
+  "lever": null,
+  "levers": {
+    "open": [
+      "figures",
+      "focal",
+      "plain",
+      "light",
+      "framing",
+      "second"
+    ],
+    "spent": [],
+    "worked": {},
+    "kept": false,
+    "reopened": null
+  },
+  "gaps": {
+    "plain": {
+      "gap": 5.973,
+      "text": "flat 78 % vs 22 %",
+      "region": "the calm crop, upper-left"
+    },
+    "framing": {
+      "gap": -0.543,
+      "text": "dead dark 8×8 blocks 9 %",
+      "region": "the dark crop, lower-left"
+    },
+    "light": {
+      "gap": 1,
+      "text": "two-values — the mid plane (centre, 11 % of the frame): its light spans 0.31 stops (a flat face: 20 % of its px carry a normal) (a lit and a shade side: 0.5 or more): a mass over 2.5 % of the frame shows a lit and a shade side in the light view; a lone face gets relief, ridges or a second surface (ref.mjs surfaces 10)"
+    }
+  },
+  "value": {
+    "now": {
+      "dark": 12.56,
+      "p5": 19.3,
+      "p50": 31.3,
+      "p95": 39.2,
+      "edge": 3.47
+    },
+    "ref": null,
+    "against": "no reference",
+    "gated": false,
+    "advice": false,
+    "off": false,
+    "washed": false,
+    "items": []
+  },
+  "planes": [
+    {
+      "name": "play",
+      "px": 27360,
+      "share": 21.11111111111111,
+      "sky": false,
+      "normals": 23.753654970760234,
+      "light": 0.679910020595926,
+      "albedo": 1.952589005115414,
+      "shadow": 0,
+      "shadowFrom": "shadow",
+      "unlit": 0,
+      "judged": 21.11111111111111
+    },
+    {
+      "name": "mid",
+      "px": 27370,
+      "share": 21.118827160493826,
+      "sky": false,
+      "normals": 57.16112531969309,
+      "light": 1.2316578743663489,
+      "albedo": 1.4921032366095894,
+      "shadow": null,
+      "shadowFrom": "",
+      "unlit": 0,
+      "judged": 21.118827160493826
+    },
+    {
+      "name": "far",
+      "px": 12348,
+      "share": 9.527777777777779,
+      "sky": false,
+      "normals": 100,
+      "light": 1.3487467353251514,
+      "albedo": 0,
+      "shadow": null,
+      "shadowFrom": "",
+      "unlit": 0,
+      "judged": 9.527777777777779
+    },
+    {
+      "name": "sky",
+      "px": 62522,
+      "share": 48.242283950617285,
+      "sky": true,
+      "normals": 0,
+      "light": 0,
+      "albedo": 0.9652616631191376,
+      "shadow": null,
+      "shadowFrom": "",
+      "unlit": 0,
+      "judged": 48.242283950617285
+    }
+  ],
+  "planeHints": [
+    {
+      "id": "normals",
+      "plane": "play",
+      "gap": 0.049853801169590636,
+      "text": "play: 24 % of its px carry a normal (under 25 %), its light spans 0.7 stops: the flat parts take one light value"
+    }
+  ],
+  "cover": null,
+  "palettes": [
+    {
+      "name": "plan",
+      "count": 69
+    }
+  ],
+  "rows": {
+    "repetition": {
+      "on": "albedo",
+      "cells": 4,
+      "share": 2.2,
+      "shapes": 46,
+      "rows": 0,
+      "ref": null,
+      "limit": 14,
+      "gap": -1.18,
+      "planes": [
+        {
+          "name": "play",
+          "frame": 21.1,
+          "shapes": 19,
+          "repeated": 1,
+          "share": 5.3,
+          "rows": 0,
+          "region": "lower-centre"
+        },
+        {
+          "name": "mid",
+          "frame": 21.1,
+          "shapes": 17,
+          "repeated": 0,
+          "share": 0,
+          "rows": 0,
+          "region": ""
+        },
+        {
+          "name": "far",
+          "frame": 9.5,
+          "shapes": 1,
+          "repeated": 0,
+          "share": 0,
+          "rows": 0,
+          "region": ""
+        },
+        {
+          "name": "sky",
+          "frame": 48.2,
+          "shapes": 9,
+          "repeated": 0,
+          "share": 0,
+          "rows": 0,
+          "region": ""
+        }
+      ],
+      "byRegion": [
+        {
+          "name": "upper-left",
+          "shapes": 1,
+          "repeated": 0,
+          "share": 0
+        },
+        {
+          "name": "upper-centre",
+          "shapes": 3,
+          "repeated": 0,
+          "share": 0
+        },
+        {
+          "name": "upper-right",
+          "shapes": 1,
+          "repeated": 0,
+          "share": 0
+        },
+        {
+          "name": "middle-left",
+          "shapes": 6,
+          "repeated": 0,
+          "share": 0
+        },
+        {
+          "name": "centre",
+          "shapes": 7,
+          "repeated": 0,
+          "share": 0
+        },
+        {
+          "name": "middle-right",
+          "shapes": 2,
+          "repeated": 0,
+          "share": 0
+        },
+        {
+          "name": "lower-left",
+          "shapes": 10,
+          "repeated": 0,
+          "share": 0
+        },
+        {
+          "name": "lower-centre",
+          "shapes": 8,
+          "repeated": 1,
+          "share": 12.5
+        },
+        {
+          "name": "lower-right",
+          "shapes": 8,
+          "repeated": 0,
+          "share": 0
+        }
+      ],
+      "items": [
+        {
+          "where": "the frame",
+          "share": 2.2,
+          "shapes": 46,
+          "rows": 0,
+          "gap": -1.18,
+          "text": "the frame: 2 % of its 46 shapes are one silhouette repeated 4 times or more"
+        }
+      ],
+      "ruled": []
+    },
+    "objects": {
+      "share": 0.6,
+      "ref": null,
+      "offsets": 1,
+      "copies": 2,
+      "flagged": false,
+      "gap": -1,
+      "text": "",
+      "where": "",
+      "groups": []
+    },
+    "regions": {
+      "plan": "D:\\Project\\bitkub-ai-arcade\\pixel-wave-dungeon\\art\\backdrops\\plan.json",
+      "against": "the plan plan.json (no reference picture: tone and pattern size only)",
+      "view": [
+        0,
+        0,
+        1,
+        1
+      ],
+      "viewWhy": "the scene is one frame",
+      "n": 1,
+      "off": 0,
+      "sheet": "D:\\Project\\bitkub-ai-arcade\\pixel-wave-dungeon\\art\\backdrops\\shots\\lava_hell\\rounds\\r03\\regions.png",
+      "skipped": [],
+      "rows": [
+        {
+          "name": "a",
+          "shape": "a",
+          "ok": true,
+          "accepted": false,
+          "worst": "L",
+          "gap": 0.42,
+          "now": 25,
+          "ref": 58.7,
+          "hint": "it reads 25 L, darker than its material in full shade under the plan's fill (30; its body tone is 60): baked occlusion or a darkness map sits on it, its body step is darker than the plan's, or the page's fill is under plan.json's light.fill. If it is meant to be this dark, give the region its own band (L: [lo, hi])",
+          "box": [
+            0,
+            0.7,
+            1,
+            0.3
+          ],
+          "shadow": 0
+        }
+      ]
+    },
+    "layout": null,
+    "farBand": {
+      "px": 39718,
+      "share": 30.6,
+      "now": {
+        "p10": 22.2,
+        "p50": 28.4,
+        "p90": 33.7,
+        "spread": 11.5
+      },
+      "ref": null,
+      "gap": -1,
+      "text": "far band: L spread 12, darks at L 22"
+    },
+    "mid": null,
+    "keyMotion": null,
+    "mass": null,
+    "figureClip": null
+  },
+  "repeat": null,
+  "captureAt": 72,
+  "capture": {
+    "sec": null,
+    "estimate": false,
+    "fresh": null,
+    "file": null
+  },
+  "hud": false,
+  "anchor": {
+    "file": null,
+    "name": "none",
+    "why": "the Anchor line of DECISIONS.md says none",
+    "auto": false,
+    "scale": null,
+    "width": null,
+    "height": null
+  },
+  "photo": null,
+  "key": null,
+  "frame": {
+    "width": 480,
+    "height": 270
+  },
+  "zoom": {
+    "sheet": 1,
+    "crops": 4
+  },
+  "crops": [
+    {
+      "label": "now busy 1 @0,170",
+      "x": 0,
+      "y": 170,
+      "w": 60,
+      "h": 34,
+      "edges": 0.20931372549019608,
+      "lum": 0.12310286894550218,
+      "dark": 0.5436274509803921,
+      "black": 0
+    },
+    {
+      "label": "now busy 2 @420,153",
+      "x": 420,
+      "y": 153,
+      "w": 60,
+      "h": 34,
+      "edges": 0.18970588235294117,
+      "lum": 0.11789256273312311,
+      "dark": 0.6299019607843137,
+      "black": 0
+    },
+    {
+      "label": "now calm @0,0",
+      "x": 0,
+      "y": 0,
+      "w": 60,
+      "h": 34,
+      "edges": 0,
+      "lum": 0.13862394791315583,
+      "dark": 0,
+      "black": 0
+    },
+    {
+      "label": "now dark @30,221",
+      "x": 30,
+      "y": 221,
+      "w": 60,
+      "h": 34,
+      "edges": 0,
+      "lum": 0.060848788482447465,
+      "dark": 1,
+      "black": 0.04215686274509804
+    },
+    {
+      "label": "now flat @0,0 480x33",
+      "x": 150,
+      "y": 0,
+      "w": 180,
+      "h": 41
+    }
+  ],
+  "anchorCrops": [],
+  "boxes": [],
+  "figures": [],
+  "lightStats": {
+    "dropped": 0,
+    "candidates": 2,
+    "budget": 12,
+    "inSolid": 0,
+    "ceiling": 0,
+    "cookie": 0,
+    "drift": 0
+  },
+  "lightRange": {
+    "range": 0.7109485903201503,
+    "share": 0.6109183202022672,
+    "p10": 0.37105733156204224,
+    "p90": 0.6073763370513916,
+    "n": 27360,
+    "clipped": 3.0409356725146197
+  },
+  "life": null,
+  "piloted": false,
+  "pageWarnings": [],
+  "planNotes": [],
+  "numbers": {
+    "flat": {
+      "now": 77.78742857142858,
+      "anchor": null
+    },
+    "contrast": {
+      "now": 0,
+      "anchor": null
+    },
+    "palette": {
+      "now": 27,
+      "anchor": null
+    },
+    "planeDark": {
+      "now": 29.86033950617284,
+      "anchor": null
+    },
+    "planeMid": {
+      "now": 68.57716049382717,
+      "anchor": null
+    },
+    "planeLight": {
+      "now": 1.5625,
+      "anchor": null
+    },
+    "lumP50": {
+      "now": 0.1438203901052475,
+      "anchor": null
+    },
+    "satP50": {
+      "now": 0.7777777910232544,
+      "anchor": null
+    }
+  },
+  "sheet": "D:\\Project\\bitkub-ai-arcade\\pixel-wave-dungeon\\art\\backdrops\\shots\\lava_hell\\rounds\\r03\\sheet.png",
+  "warnings": [
+    "FLAT REGION — one colour holds 9.8 % of the frame (2.50 % at most): box 0,0 480x33 #5a1416, the upper-centre; the \"now flat\" crop on the sheet shows it. Give it 2–4 large value steps: a form for the key to model, a far shape a step off the haze, a soft pattern in the surface's own u, v, or light that crosses it (surfaces.md, primitives.md; the plain lever).",
+    "round 2 in shots\\lava_hell\\LOG.md still has 3 empty difference(s) (\"?\"). Write them now: round.mjs --note --round 2 \"…\" \"…\" \"…\" (from r02/sheet.png and this sheet).",
+    "flat light: 0.7 stops, floor 61 % of the key (play-band light p10 0.37, p90 0.61): the ambient does the key's job. Lower the ambient, raise the key or add a pool, until the light view alone shows the picture (light.md).",
+    "FLAT PLANE — play: 24 % of its px carry a normal (under 25 %), its light spans 0.7 stops: the flat parts take one light value. Give every surface on it a FORM (a pitched or yawed plane, a round, a ridged or facet modifier: formPlane, formRound, formRidged) so each px carries a normal and the key models it (surfaces.md, light.md).",
+    "two-values — the mid plane (centre, 11 % of the frame): its light spans 0.31 stops (a flat face: 20 % of its px carry a normal) (a lit and a shade side: 0.5 or more): a mass over 2.5 % of the frame shows a lit and a shade side in the light view; a lone face gets relief, ridges or a second surface (ref.mjs surfaces 10)"
+  ],
+  "advice": [
+    "FLAT REGION — one colour holds 9.8 % of the frame (2.50 % at most): box 0,0 480x33 #5a1416, the upper-centre; the \"now flat\" crop on the sheet shows it. Give it 2–4 large value steps: a form for the key to model, a far shape a step off the haze, a soft pattern in the surface's own u, v, or light that crosses it (surfaces.md, primitives.md; the plain lever).",
+    "round 2 in shots\\lava_hell\\LOG.md still has 3 empty difference(s) (\"?\"). Write them now: round.mjs --note --round 2 \"…\" \"…\" \"…\" (from r02/sheet.png and this sheet)."
+  ],
+  "notes": [],
+  "next": [
+    "LOOK at shots\\lava_hell\\rounds\\r03\\sheet.png and shots\\lava_hell\\rounds\\r03\\regions.png (the plan's regions at 4x), then: round.mjs --note \"…\" \"…\" \"…\" (the 3 biggest differences from the spec and the plan, biggest first, each with where and its lever; they go under round 3 in shots\\lava_hell\\LOG.md)",
+    "READ as you reach each: ref.mjs --route still --step forms (14.5 KB) · ref.mjs --route still --step light (13.5 KB) · ref.mjs --route still --step format (1.9 KB) · ref.mjs --route still --step figure (6.5 KB, when the plan has a person or an animal)",
+    "DO: big shapes and light first (process.md §4–5). First working version by min 31–41; then round.mjs --complete.",
+    "TIME: next round ~min 21; final capture from min 72 (time it once: record.mjs … --dry-estimate). Never wait for the clock: spare minutes go to the lever. CLOCK: started 22:57, read from D:\\Project\\bitkub-ai-arcade\\pixel-wave-dungeon\\art\\.t0. Hand over only through round.mjs --handover."
+  ]
+}

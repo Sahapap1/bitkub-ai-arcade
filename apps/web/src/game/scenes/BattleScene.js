@@ -1,8 +1,9 @@
 import Phaser from 'phaser';
 import { PROTOTYPE } from '@pwd/shared/constants';
 import { playBattle, afterBattle, stageInfo } from '@pwd/game-rules';
-import { createBackdrop, BASE_W } from '../backgrounds/backdrop.js';
+import { createBackdrop, preloadBackdrops, BASE_W } from '../backgrounds/backdrop.js';
 import { ensureTexture, heroCanvas, heroKey, monsterCanvas, monsterKey } from '../sprites/pixelArt.js';
+import { sheetFor, sheetKey, animKey, preloadHeroSheets, createHeroAnims } from '../sprites/sheets.js';
 
 const FONT = 'Silkscreen, monospace';
 const RANGED = new Set(['archer', 'mage', 'healer']);
@@ -16,8 +17,11 @@ const hex = (c) => `#${c.toString(16).padStart(6, '0')}`;
 export default class BattleScene extends Phaser.Scene {
   constructor() { super('battle'); }
 
+  preload() { preloadHeroSheets(this); preloadBackdrops(this); }
+
   create() {
     this.quality = this.game.registry.get('quality') ?? 'high';
+    createHeroAnims(this);
     this.serverNow = this.game.registry.get('serverNow') ?? (() => Date.now());
     this.backdrop = null;
     this.backdropKey = '';
@@ -93,8 +97,12 @@ export default class BattleScene extends Phaser.Scene {
       const row = i % 2;
       const x = 205 - col * (units.length > 6 ? 27 : 36) - row * 8;
       const y = 228 + row * 26;
-      const sprite = this.add.image(x, y, ensureTexture(this, heroKey(u.heroId), () => heroCanvas(u.heroId))).setOrigin(0.5, 1).setScale(scale).setDepth(y);
-      return { key: `h${i}`, sprite, home: { x, y }, hp: u.stats.hp, maxHp: u.stats.hp, cls: u.class, side: 'hero', bar: this.add.graphics().setDepth(900), dead: false };
+      const sheet = sheetFor(u.heroId);
+      const sprite = sheet
+        ? this.add.sprite(x, y + 2, sheetKey(u.heroId)).setOrigin(0.5, sheet.originY ?? 1).setScale(scale * sheet.scale).setDepth(y)
+        : this.add.image(x, y, ensureTexture(this, heroKey(u.heroId), () => heroCanvas(u.heroId))).setOrigin(0.5, 1).setScale(scale).setDepth(y);
+      if (sheet) sprite.play(animKey(u.heroId, 'idle'));
+      return { key: `h${i}`, sprite, home: { x, y: sheet ? y + 2 : y }, hp: u.stats.hp, maxHp: u.stats.hp, cls: u.class, heroId: u.heroId, animated: Boolean(sheet), bodyHeight: sheet?.bodyHeight ? sheet.bodyHeight * scale * sheet.scale : null, side: 'hero', bar: this.add.graphics().setDepth(900), dead: false };
     });
   }
 
@@ -160,6 +168,7 @@ export default class BattleScene extends Phaser.Scene {
     this.backdrop?.update(dt, walking ? 60 * Math.min(this.speedFactor(), 2) : 0);
     this.heroSprites.forEach((h, i) => {
       if (h.dead) return;
+      if (h.animated) { this.setLoop(h, walking ? 'walk' : 'idle'); return; }
       h.sprite.y = h.home.y - (walking ? Math.abs(Math.sin(this.walk / 90 + i)) * 2 : Math.sin(time / 300 + i) * 0.6);
     });
     this.monsterSprites.forEach((m) => { if (!m.dead && m.kind === 'boss') m.sprite.y = m.home.y + Math.sin(time / 400) * 1.2; });
@@ -196,6 +205,7 @@ export default class BattleScene extends Phaser.Scene {
     if (!fast && e.type !== 'regen') {
       const dir = src.side === 'hero' ? 1 : -1;
       const ranged = src.side === 'hero' && RANGED.has(src.cls);
+      if (src.animated) this.playOnce(src, 'attack');
       if (!ranged) {
         this.tweens.add({ targets: src.sprite, x: src.home.x + dir * 10, duration: 70 / sf, yoyo: true, ease: 'Quad.out', onComplete: () => { src.sprite.x = src.home.x; } });
       } else if (e.hits.length && !e.hits[0].heal) {
@@ -208,7 +218,7 @@ export default class BattleScene extends Phaser.Scene {
       }
       if (e.type === 'skill') {
         const c = src.side === 'hero' ? 0xfde047 : 0xef4444;
-        this.floatText(src.sprite.x, src.sprite.y - src.sprite.displayHeight - 6, `${e.name}!`, hex(c), 8);
+        this.floatText(src.sprite.x, this.topY(src) - 6, `${e.name}!`, hex(c), 8);
         if (e.hits.length > 2 && !e.hits[0].heal) this.cameras.main.shake(100, src.side === 'hero' ? 0.003 : 0.007);
       }
     }
@@ -217,10 +227,10 @@ export default class BattleScene extends Phaser.Scene {
       if (!tgt) continue;
       tgt.hp = h.hp;
       if (!fast) {
-        if (h.heal) this.floatText(tgt.sprite.x + 6, tgt.sprite.y - tgt.sprite.displayHeight, `+${h.amount}`, '#4ade80', 8);
+        if (h.heal) this.floatText(tgt.sprite.x + 6, this.topY(tgt), `+${h.amount}`, '#4ade80', 8);
         else {
           // purple numbers = magic, white = physical (GDD 5.4)
-          this.floatText(tgt.sprite.x - 4, tgt.sprite.y - tgt.sprite.displayHeight, `${h.amount}`, h.type === 'magic' ? '#d8b4fe' : '#ffffff', 8);
+          this.floatText(tgt.sprite.x - 4, this.topY(tgt), `${h.amount}`, h.type === 'magic' ? '#d8b4fe' : '#ffffff', 8);
           tgt.sprite.setTintFill(0xffffff);
           this.time.delayedCall(60 / sf, () => tgt.sprite.clearTint());
         }
@@ -238,8 +248,24 @@ export default class BattleScene extends Phaser.Scene {
       this.tweens.add({ targets: u.sprite, alpha: 0, y: u.home.y + 4, duration: 240, onComplete: () => u.sprite.setVisible(false) });
       if (this.quality === 'high') this.burst(u.sprite.x, u.sprite.y - 10);
     } else {
-      this.tweens.add({ targets: u.sprite, alpha: 0.3, angle: -90, duration: 300 });
+      if (u.animated) { u.sprite.play(animKey(u.heroId, 'die')); this.tweens.add({ targets: u.sprite, alpha: 0.6, delay: 600, duration: 300 }); }
+      else this.tweens.add({ targets: u.sprite, alpha: 0.3, angle: -90, duration: 300 });
     }
+  }
+
+  /** Looping animation (idle/walk) unless a one-shot (attack) is still playing. */
+  setLoop(u, name) {
+    const key = animKey(u.heroId, name);
+    const cur = u.sprite.anims.currentAnim?.key;
+    if (cur === key) return;
+    if (cur === animKey(u.heroId, 'attack') && u.sprite.anims.isPlaying) return;
+    u.sprite.play(key);
+  }
+
+  playOnce(u, name) {
+    u.sprite.play(animKey(u.heroId, name));
+    u.sprite.anims.timeScale = Math.min(this.speedFactor(), 3);
+    u.sprite.once('animationcomplete', () => { if (!u.dead) { u.sprite.anims.timeScale = 1; u.sprite.play(animKey(u.heroId, 'idle')); } });
   }
 
   burst(x, y) {
@@ -265,13 +291,18 @@ export default class BattleScene extends Phaser.Scene {
     this.tweens.add({ targets: [this.banner, this.subBanner], alpha: 0, delay: 1100 / Math.min(this.speedFactor(), 2), duration: 400 });
   }
 
+  /** Top of the visible body (sheets with padding/effects report their body height). */
+  topY(u) {
+    return u.sprite.y - (u.bodyHeight ?? u.sprite.displayHeight);
+  }
+
   drawBars() {
     for (const u of [...this.heroSprites, ...this.monsterSprites.values()]) {
       u.bar.clear();
       if (u.dead || !u.sprite.visible) continue;
       const w = u.kind === 'boss' ? 40 : 18;
       const x = u.sprite.x - w / 2;
-      const y = u.sprite.y - u.sprite.displayHeight - 4;
+      const y = this.topY(u) - 4;
       const pct = Math.max(0, Math.min(1, u.hp / u.maxHp));
       u.bar.fillStyle(0x000000, 0.8).fillRect(x - 1, y - 1, w + 2, 4);
       u.bar.fillStyle(u.side === 'hero' ? (pct > 0.5 ? 0x4ade80 : pct > 0.25 ? 0xfacc15 : 0xef4444) : 0xef4444).fillRect(x, y, Math.ceil(w * pct), 2);

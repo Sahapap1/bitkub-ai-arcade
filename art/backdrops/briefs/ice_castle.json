@@ -1,0 +1,378 @@
+{
+ "size": [
+  480,
+  270
+ ],
+ "scene": [
+  1,
+  1
+ ],
+ "backdrop": true,
+ "motion": [],
+ "planes": [
+  "mid",
+  "far"
+ ],
+ "shapes": [
+  {
+   "id": "sky",
+   "plane": "sky",
+   "box": [
+    0,
+    0,
+    1,
+    0.62
+   ],
+   "tone": "#6c8ec4",
+   "form": "flat"
+  },
+  {
+   "id": "peaks",
+   "plane": "far",
+   "outline": [
+    [
+     0,
+     0.58
+    ],
+    [
+     0.08,
+     0.36
+    ],
+    [
+     0.14,
+     0.46
+    ],
+    [
+     0.24,
+     0.26
+    ],
+    [
+     0.33,
+     0.44
+    ],
+    [
+     0.42,
+     0.32
+    ],
+    [
+     0.5,
+     0.5
+    ],
+    [
+     0.6,
+     0.3
+    ],
+    [
+     0.7,
+     0.44
+    ],
+    [
+     0.8,
+     0.28
+    ],
+    [
+     0.9,
+     0.42
+    ],
+    [
+     1,
+     0.34
+    ],
+    [
+     1,
+     0.72
+    ],
+    [
+     0,
+     0.72
+    ]
+   ],
+   "tone": "#9cb6da",
+   "form": "relief",
+   "pattern": "none",
+   "edge": {
+    "kind": "chip",
+    "amp": 0.015,
+    "cell": 0.04
+   }
+  },
+  {
+   "id": "wall",
+   "plane": "mid",
+   "box": [
+    0.55,
+    0.46,
+    0.33,
+    0.34
+   ],
+   "tone": "#a6c2e2",
+   "form": "flat",
+   "pattern": "courses"
+  },
+  {
+   "id": "tower1",
+   "group": "tower",
+   "plane": "mid",
+   "tone": "#b2cce8",
+   "form": {
+    "kind": "round",
+    "of": "cylinder"
+   },
+   "pattern": "courses",
+   "box": [
+    0.54,
+    0.26,
+    0.07,
+    0.54
+   ]
+  },
+  {
+   "id": "tower2",
+   "group": "tower",
+   "plane": "mid",
+   "tone": "#b2cce8",
+   "form": {
+    "kind": "round",
+    "of": "cylinder"
+   },
+   "pattern": "courses",
+   "box": [
+    0.66,
+    0.32,
+    0.1,
+    0.48
+   ]
+  },
+  {
+   "id": "tower3",
+   "group": "tower",
+   "plane": "mid",
+   "tone": "#b2cce8",
+   "form": {
+    "kind": "round",
+    "of": "cylinder"
+   },
+   "pattern": "courses",
+   "box": [
+    0.82,
+    0.2,
+    0.07,
+    0.6
+   ]
+  },
+  {
+   "id": "spire1",
+   "group": "spire",
+   "plane": "mid",
+   "tone": "#5f7fb8",
+   "form": "relief",
+   "outline": [
+    [
+     0.535,
+     0.26
+    ],
+    [
+     0.575,
+     0.12
+    ],
+    [
+     0.615,
+     0.26
+    ]
+   ]
+  },
+  {
+   "id": "spire2",
+   "group": "spire",
+   "plane": "mid",
+   "tone": "#5f7fb8",
+   "form": "relief",
+   "outline": [
+    [
+     0.655,
+     0.32
+    ],
+    [
+     0.71,
+     0.17
+    ],
+    [
+     0.765,
+     0.32
+    ]
+   ]
+  },
+  {
+   "id": "spire3",
+   "group": "spire",
+   "plane": "mid",
+   "tone": "#5f7fb8",
+   "form": "relief",
+   "outline": [
+    [
+     0.815,
+     0.2
+    ],
+    [
+     0.855,
+     0.05
+    ],
+    [
+     0.895,
+     0.2
+    ]
+   ]
+  },
+  {
+   "id": "window",
+   "plane": "mid",
+   "box": [
+    0.7,
+    0.48,
+    0.022,
+    0.05
+   ],
+   "tone": "#ffd08a",
+   "form": "flat",
+   "role": "light",
+   "emis": 110,
+   "cast": "none"
+  },
+  {
+   "id": "shard1",
+   "group": "shard",
+   "plane": "mid",
+   "tone": "#c6e2fa",
+   "form": "relief",
+   "pattern": "cells",
+   "outline": [
+    [
+     0.02,
+     0.8
+    ],
+    [
+     0.05,
+     0.56
+    ],
+    [
+     0.08,
+     0.8
+    ]
+   ]
+  },
+  {
+   "id": "shard2",
+   "group": "shard",
+   "plane": "mid",
+   "tone": "#c6e2fa",
+   "form": "relief",
+   "pattern": "cells",
+   "outline": [
+    [
+     0.07,
+     0.8
+    ],
+    [
+     0.11,
+     0.62
+    ],
+    [
+     0.14,
+     0.8
+    ]
+   ]
+  },
+  {
+   "id": "shard3",
+   "group": "shard",
+   "plane": "mid",
+   "tone": "#c6e2fa",
+   "form": "relief",
+   "pattern": "cells",
+   "outline": [
+    [
+     0.2,
+     0.8
+    ],
+    [
+     0.225,
+     0.68
+    ],
+    [
+     0.25,
+     0.8
+    ]
+   ]
+  },
+  {
+   "id": "ground",
+   "plane": "play",
+   "box": [
+    0,
+    0.79,
+    1,
+    0.21
+   ],
+   "tone": "#9db6d4",
+   "form": {
+    "kind": "plane",
+    "pitch": 70,
+    "horizon": 0.5
+   },
+   "pattern": {
+    "kind": "streaks",
+    "cell": 0.05
+   },
+   "cast": "none"
+  }
+ ],
+ "light": {
+  "key": {
+   "azimuth": 45,
+   "elevation": 45,
+   "behind": false,
+   "color": "#e4eeff",
+   "intensity": 0.95
+  },
+  "fill": {
+   "near": 0.27,
+   "far": 0.42
+  },
+  "haze": {
+   "color": "#a9c1e2",
+   "from": 0.2,
+   "to": 0.6
+  },
+  "lamps": [
+   {
+    "x": 0.711,
+    "y": 0.505,
+    "plane": "mid",
+    "color": "#ffc070",
+    "radius": 0.12
+   }
+  ]
+ },
+ "regions": [
+  {
+   "name": "castle",
+   "box": [
+    0.54,
+    0.2,
+    0.35,
+    0.6
+   ],
+   "shape": "wall"
+  },
+  {
+   "name": "ground",
+   "box": [
+    0,
+    0.79,
+    1,
+    0.21
+   ],
+   "shape": "ground"
+  }
+ ]
+}

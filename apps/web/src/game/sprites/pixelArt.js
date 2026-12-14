@@ -1,6 +1,7 @@
 // Procedural pixel art. Every hero and monster is drawn pixel by pixel on a tiny canvas
 // with an automatic dark outline, then used both as a Phaser texture and as a React <img>.
 import { getHeroDef } from '@pwd/game-rules';
+import { sheetFor } from './sheets.js';
 
 export const OUTLINE = 0x14101e;
 export const HERO_SIZE = 20;
@@ -195,8 +196,10 @@ export const monsterKey = (m) => `mon:${m.id}:${m.kind}:${m.nightmare ? 'n' : 'd
 export const heroCanvas = (heroId, silhouette = false) => cached(heroKey(heroId, silhouette), () => drawHero(heroId, { silhouette }));
 export const monsterCanvas = (m) => cached(monsterKey(m), () => drawMonster(m, m));
 
-/** data: URL for React <img> (rendered with image-rendering: pixelated). */
+/** data: URL for React <img> (rendered with image-rendering: pixelated). Heroes with a sprite sheet use its portrait. */
 export function heroImage(heroId, silhouette = false) {
+  const sheet = sheetFor(heroId);
+  if (sheet && !silhouette) return sheet.portrait;
   const key = heroKey(heroId, silhouette);
   if (!urlCache.has(key)) urlCache.set(key, heroCanvas(heroId, silhouette).toDataURL());
   return urlCache.get(key);

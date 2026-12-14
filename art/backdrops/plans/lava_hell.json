@@ -1,0 +1,646 @@
+{
+ "version": 1,
+ "size": [
+  480,
+  270
+ ],
+ "scene": [
+  480,
+  270
+ ],
+ "seed": 1,
+ "tones": "local",
+ "source": {
+  "kind": "brief"
+ },
+ "palette": {
+  "colors": [
+   3473409,
+   5180175,
+   6955040,
+   8403255,
+   9851470,
+   1574663,
+   2692116,
+   3809826,
+   4862514,
+   5915459,
+   1837068,
+   2955034,
+   4204074,
+   5322811,
+   6507085,
+   8920064,
+   12733440,
+   16742940,
+   16757353,
+   16766612,
+   8537600,
+   12548352,
+   16756800,
+   16771207,
+   16771730,
+   1116428,
+   2037274,
+   3023912,
+   4010807,
+   4997959,
+   1248013,
+   2300187,
+   3352618,
+   4405306,
+   5523787,
+   1116170,
+   2037014,
+   3023396,
+   4010291,
+   4997186,
+   8978944,
+   12794880,
+   16738832,
+   16753249,
+   16765077
+  ],
+  "ramps": {
+   "r1": [
+    3473409,
+    5180175,
+    6955040,
+    8403255,
+    9851470
+   ],
+   "r2": [
+    1574663,
+    2692116,
+    3809826,
+    4862514,
+    5915459
+   ],
+   "r3": [
+    1837068,
+    2955034,
+    4204074,
+    5322811,
+    6507085
+   ],
+   "r4": [
+    8920064,
+    12733440,
+    16742940,
+    16757353,
+    16766612
+   ],
+   "r5": [
+    8537600,
+    12548352,
+    16756800,
+    16771207,
+    16771730
+   ],
+   "r6": [
+    1116428,
+    2037274,
+    3023912,
+    4010807,
+    4997959
+   ],
+   "r7": [
+    1248013,
+    2300187,
+    3352618,
+    4405306,
+    5523787
+   ],
+   "r8": [
+    1116170,
+    2037014,
+    3023396,
+    4010291,
+    4997186
+   ],
+   "r9": [
+    8978944,
+    12794880,
+    16738832,
+    16753249,
+    16765077
+   ]
+  }
+ },
+ "planes": [
+  {
+   "name": "play",
+   "depth": 0,
+   "value": [
+    19,
+    78
+   ]
+  },
+  {
+   "name": "mid",
+   "depth": 0.5,
+   "value": [
+    19,
+    89
+   ]
+  },
+  {
+   "name": "far",
+   "depth": 1,
+   "value": [
+    20,
+    36
+   ]
+  },
+  {
+   "name": "sky",
+   "depth": 1,
+   "value": [
+    28,
+    44
+   ]
+  }
+ ],
+ "shapes": [
+  {
+   "id": "sky",
+   "plane": "sky",
+   "role": "mass",
+   "shape": {
+    "box": [
+     0,
+     0,
+     1,
+     0.64
+    ]
+   },
+   "form": {
+    "kind": "flat"
+   },
+   "material": {
+    "ramp": "r1",
+    "body": 2,
+    "cast": "none"
+   },
+   "tone": 6955040
+  },
+  {
+   "id": "ridge",
+   "plane": "far",
+   "role": "mass",
+   "shape": {
+    "outline": [
+     [
+      0,
+      0.6
+     ],
+     [
+      0.12,
+      0.48
+     ],
+     [
+      0.22,
+      0.56
+     ],
+     [
+      0.78,
+      0.55
+     ],
+     [
+      0.88,
+      0.46
+     ],
+     [
+      1,
+      0.55
+     ],
+     [
+      1,
+      0.74
+     ],
+     [
+      0,
+      0.74
+     ]
+    ],
+    "edge": {
+     "kind": "chip",
+     "amp": 0.015,
+     "cell": 0.04
+    }
+   },
+   "form": {
+    "kind": "round",
+    "of": "dome"
+   },
+   "material": {
+    "ramp": "r2",
+    "body": 2,
+    "cast": "none"
+   },
+   "tone": 3809826
+  },
+  {
+   "id": "volcano",
+   "plane": "mid",
+   "role": "mass",
+   "shape": {
+    "outline": [
+     [
+      0.24,
+      0.66
+     ],
+     [
+      0.41,
+      0.24
+     ],
+     [
+      0.5,
+      0.24
+     ],
+     [
+      0.68,
+      0.66
+     ]
+    ]
+   },
+   "form": {
+    "kind": "relief"
+   },
+   "material": {
+    "ramp": "r3",
+    "body": 2,
+    "pattern": {
+     "kind": "streaks",
+     "cell": 0.03
+    },
+    "cast": "none"
+   },
+   "tone": 4204074
+  },
+  {
+   "id": "lavafall",
+   "plane": "mid",
+   "role": "light",
+   "shape": {
+    "outline": [
+     [
+      0.452,
+      0.25
+     ],
+     [
+      0.466,
+      0.25
+     ],
+     [
+      0.474,
+      0.38
+     ],
+     [
+      0.49,
+      0.52
+     ],
+     [
+      0.505,
+      0.66
+     ],
+     [
+      0.47,
+      0.66
+     ],
+     [
+      0.462,
+      0.52
+     ],
+     [
+      0.452,
+      0.4
+     ],
+     [
+      0.447,
+      0.32
+     ]
+    ]
+   },
+   "form": {
+    "kind": "flat"
+   },
+   "material": {
+    "ramp": "r4",
+    "body": 2,
+    "emis": 110,
+    "cast": "none"
+   },
+   "tone": 16742940
+  },
+  {
+   "id": "crater",
+   "plane": "mid",
+   "role": "light",
+   "shape": {
+    "box": [
+     0.425,
+     0.228,
+     0.08,
+     0.03
+    ],
+    "kind": "ellipse"
+   },
+   "form": {
+    "kind": "flat"
+   },
+   "material": {
+    "ramp": "r5",
+    "body": 2,
+    "emis": 115,
+    "cast": "none"
+   },
+   "tone": 16756800
+  },
+  {
+   "id": "column1",
+   "plane": "mid",
+   "role": "mass",
+   "shape": {
+    "box": [
+     0.02,
+     0.36,
+     0.06,
+     0.44
+    ]
+   },
+   "form": {
+    "kind": "round",
+    "of": "cylinder",
+    "ridged": {
+     "along": "u",
+     "period": 0.02,
+     "profile": "step"
+    }
+   },
+   "material": {
+    "ramp": "r6",
+    "body": 2,
+    "pattern": {
+     "kind": "streaks",
+     "cell": 0.03
+    },
+    "cast": "none"
+   },
+   "tone": 3023912,
+   "group": "column"
+  },
+  {
+   "id": "column2",
+   "plane": "mid",
+   "role": "mass",
+   "shape": {
+    "box": [
+     0.085,
+     0.5,
+     0.05,
+     0.3
+    ]
+   },
+   "form": {
+    "kind": "round",
+    "of": "cylinder",
+    "ridged": {
+     "along": "u",
+     "period": 0.02,
+     "profile": "step"
+    }
+   },
+   "material": {
+    "ramp": "r6",
+    "body": 2,
+    "pattern": {
+     "kind": "streaks",
+     "cell": 0.03
+    },
+    "cast": "none"
+   },
+   "tone": 3023912,
+   "group": "column"
+  },
+  {
+   "id": "column3",
+   "plane": "mid",
+   "role": "mass",
+   "shape": {
+    "box": [
+     0.86,
+     0.42,
+     0.06,
+     0.38
+    ]
+   },
+   "form": {
+    "kind": "round",
+    "of": "cylinder",
+    "ridged": {
+     "along": "u",
+     "period": 0.02,
+     "profile": "step"
+    }
+   },
+   "material": {
+    "ramp": "r6",
+    "body": 2,
+    "pattern": {
+     "kind": "streaks",
+     "cell": 0.03
+    },
+    "cast": "none"
+   },
+   "tone": 3023912,
+   "group": "column"
+  },
+  {
+   "id": "column4",
+   "plane": "mid",
+   "role": "mass",
+   "shape": {
+    "box": [
+     0.93,
+     0.3,
+     0.06,
+     0.5
+    ]
+   },
+   "form": {
+    "kind": "round",
+    "of": "cylinder",
+    "ridged": {
+     "along": "u",
+     "period": 0.02,
+     "profile": "step"
+    }
+   },
+   "material": {
+    "ramp": "r6",
+    "body": 2,
+    "pattern": {
+     "kind": "streaks",
+     "cell": 0.03
+    },
+    "cast": "none"
+   },
+   "tone": 3023912,
+   "group": "column"
+  },
+  {
+   "id": "rocks",
+   "plane": "mid",
+   "role": "mass",
+   "shape": {
+    "outline": [
+     [
+      0.12,
+      0.8
+     ],
+     [
+      0.2,
+      0.72
+     ],
+     [
+      0.3,
+      0.76
+     ],
+     [
+      0.36,
+      0.8
+     ]
+    ],
+    "edge": {
+     "kind": "chip",
+     "amp": 0.01,
+     "cell": 0.03
+    }
+   },
+   "form": {
+    "kind": "relief"
+   },
+   "material": {
+    "ramp": "r7",
+    "body": 2,
+    "pattern": {
+     "kind": "cells",
+     "cell": 0.03
+    },
+    "cast": "none"
+   },
+   "tone": 3352618
+  },
+  {
+   "id": "ground",
+   "plane": "play",
+   "role": "mass",
+   "shape": {
+    "box": [
+     0,
+     0.79,
+     1,
+     0.21
+    ]
+   },
+   "form": {
+    "kind": "plane",
+    "pitch": 70,
+    "horizon": 0.5
+   },
+   "material": {
+    "ramp": "r8",
+    "body": 2,
+    "pattern": {
+     "cell": 0.09,
+     "kind": "cells"
+    },
+    "cast": "none"
+   },
+   "tone": 3023396
+  },
+  {
+   "id": "pool",
+   "plane": "play",
+   "role": "light",
+   "shape": {
+    "box": [
+     0.46,
+     0.9,
+     0.1,
+     0.04
+    ],
+    "kind": "ellipse"
+   },
+   "form": {
+    "kind": "flat"
+   },
+   "material": {
+    "ramp": "r9",
+    "body": 2,
+    "emis": 100,
+    "cast": "none"
+   },
+   "tone": 16738832
+  }
+ ],
+ "light": {
+  "key": {
+   "azimuth": 160,
+   "elevation": 30,
+   "behind": false,
+   "color": 16751202,
+   "intensity": 1.35
+  },
+  "fill": {
+   "near": 0.18,
+   "far": 0.34
+  },
+  "haze": {
+   "color": 7220254,
+   "from": 0.2,
+   "to": 0.6
+  },
+  "lamps": [
+   {
+    "plane": "mid",
+    "color": 16742940,
+    "radius": 0.35,
+    "x": 0.48,
+    "y": 0.6
+   },
+   {
+    "plane": "play",
+    "color": 16738832,
+    "radius": 0.18,
+    "x": 0.51,
+    "y": 0.92
+   }
+  ],
+  "mirrors": []
+ },
+ "motion": [],
+ "regions": [
+  {
+   "name": "volcano",
+   "box": [
+    0.24,
+    0.24,
+    0.44,
+    0.42
+   ],
+   "shape": "volcano"
+  },
+  {
+   "name": "ground",
+   "box": [
+    0,
+    0.79,
+    1,
+    0.21
+   ],
+   "shape": "ground"
+  }
+ ]
+}
