@@ -13,6 +13,9 @@ const ICONS = {
   lock: { c: { o: O, y: '#9ca3af' }, r: ['..oooo..', '.o....o.', '.o....o.', 'oooooooo', 'oyyyyyyo', 'oyyooyyo', 'oyyyyyyo', 'oooooooo'] },
   gear: { c: { o: O, g: '#d1d5db' }, r: ['...oo...', '.o.oo.o.', '..oggo..', 'oogo.goo', 'oog..goo', '..oggo..', '.o.oo.o.', '...oo...'] },
   invite: { c: { o: O, y: '#f5c89a', b: '#38bdf8', g: '#4ade80' }, r: ['..oo....', '.oyyo...', '.oyyo.g.', '..oo.ggg', '.obbo.g.', 'obbbbo..', 'obbbbo..', '........'] },
+  hero: { c: { o: O, s: '#f5c89a', b: '#38bdf8', h: '#854d0e', w: '#e5e7eb' }, r: ['..hhhh..', '.hssssh.', '..sssso.', '..oooo..', '.obbbbo.', 'wobbbbo.', '.obbbbo.', '..o..o..'] },
+  bag: { c: { o: O, b: '#b45309', B: '#f59e0b', y: '#fde68a' }, r: ['...oo...', '..o..o..', '.oooooo.', 'obBBBBbo', 'obbyybbo', 'obbbbbbo', 'obbbbbbo', '.oooooo.'] },
+  map: { c: { o: O, p: '#fde68a', g: '#4ade80', r: '#ef4444' }, r: ['oooooooo', 'oppgppro', 'opgggppo', 'oppgpppo', 'opppprpo', 'oprrpppo', 'oppppppo', 'oooooooo'] },
   heart: { c: { o: O, r: '#ef4444', R: '#fecaca' }, r: ['........', '.oo..oo.', 'oRrooRro', 'orrrrrro', 'orrrrrro', '.orrrro.', '..orro..', '...oo...'] },
   star: { c: { o: O, y: '#fde047' }, r: ['...oo...', '...yy...', 'oyyyyyyo', '.oyyyyo.', '..yyyy..', '.yyo.yy.', '.yo...y.', '........'] },
 };

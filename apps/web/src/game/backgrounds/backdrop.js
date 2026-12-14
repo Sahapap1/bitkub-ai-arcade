@@ -1,43 +1,65 @@
-// Backdrop per Area (GDD 6.2: visual only, no combat effect).
-// Each Area is one lit 480x270 still rendered with pixelcore (art/backdrops in this repo), shown 1:1 at the game's
-// base size. A lit still does not tile, so the scene stays put; the ambient particles carry the walking motion.
-import { AREAS as MAPS } from '@pwd/game-rules';
+// Backdrop per map (Art Design v1): 4 parallax layers that each loop seamlessly, made by the art team with
+// pixelcore (source in art/backdrops-parallax). Nightmare = the same layers tinted dark red + blood moon + fog.
+//
+//   layer   file size   y     rate (vs ground)
+//   sky     640 × 150   0     0.05
+//   far     960 × 150   0     0.25   (transparent)
+//   mid    1280 × 170   0     0.55   (transparent)
+//   ground  640 ×  90   150   1.0
+//
+// The scene scrolls only while the team walks on to the next wave (GDD v4.0 4.2): `update(dt, speed)` moves the
+// world forward, never back. tilePositionX is rounded to whole pixels so nothing shimmers at x1 / x2 / x3.
+import { MAPS } from '@pwd/game-rules';
 import { createRng } from '@pwd/shared/utils';
-import shadowForest from '../../assets/backdrops/shadow_forest.png';
-import crystalCave from '../../assets/backdrops/crystal_cave.png';
-import lostDesert from '../../assets/backdrops/lost_desert.png';
-import iceCastle from '../../assets/backdrops/ice_castle.png';
-import lavaHell from '../../assets/backdrops/lava_hell.png';
 
-export const BASE_W = 480;
-export const BASE_H = 270;
-export const GROUND_Y = 214;
+// Scene base size 640 × 240 (8:3), feet line y 150 (Art Design v1 3).
+export const BASE_W = 640;
+export const BASE_H = 240;
+export const GROUND_Y = 150;
 
-const STILLS = { shadow_forest: shadowForest, crystal_cave: crystalCave, lost_desert: lostDesert, ice_castle: iceCastle, lava_hell: lavaHell };
-const stillKey = (id) => `bg:still:${id}`;
+const LAYERS = [
+  { name: 'sky', y: 0, rate: 0.05 },
+  { name: 'far', y: 0, rate: 0.25 },
+  { name: 'mid', y: 0, rate: 0.55 },
+  { name: 'ground', y: GROUND_Y, rate: 1 },
+];
+const FILES = import.meta.glob('../../assets/backdrops/layers/*.png', { eager: true, import: 'default' });
+const urlFor = (id, layer) => FILES[`../../assets/backdrops/layers/${id}_${layer}.png`];
+const layerKey = (id, layer) => `bg:${id}:${layer}`;
 
-/** Queue every Area still on a scene's loader; call from preload(). */
+/** Queue every map's layers on a scene's loader; call from preload(). */
 export function preloadBackdrops(scene) {
-  for (const [id, url] of Object.entries(STILLS)) if (!scene.textures.exists(stillKey(id))) scene.load.image(stillKey(id), url);
+  for (const m of MAPS) {
+    for (const { name } of LAYERS) {
+      const url = urlFor(m.id, name);
+      if (url && !scene.textures.exists(layerKey(m.id, name))) scene.load.image(layerKey(m.id, name), url);
+    }
+  }
 }
 
 /**
- * Adds the backdrop to a scene. Returns { update(dt, speed), destroy }.
- * `speed` is in base pixels per second for the ground layer.
+ * Adds the backdrop to a scene. Returns { update(dt, speed), worldX, destroy }.
+ * `speed` is in base pixels per second for the ground layer (≥ 0: the world only moves forward).
  */
 export function createBackdrop(scene, { mapIndex, nightmare = false, quality = 'high' }) {
   const m = MAPS[mapIndex % MAPS.length];
   const objects = [];
-
-  const still = scene.add.image(0, 0, stillKey(m.id)).setOrigin(0);
-  if (nightmare) still.setTint(0x8c5a62);
-  objects.push(still);
+  const layers = LAYERS.map((l) => {
+    const key = layerKey(m.id, l.name);
+    const src = scene.textures.get(key).getSourceImage();
+    const sprite = scene.add.tileSprite(0, l.y, BASE_W, src.height, key).setOrigin(0);
+    if (nightmare) sprite.setTint(0x8c5a62);
+    objects.push(sprite);
+    return { ...l, sprite };
+  });
   if (nightmare) {
+    // The moon is its own object and does not scroll (Art Design v1 5.4).
     const moon = scene.add.graphics();
     moon.fillStyle(0x7f1d1d, 0.25); moon.fillRect(0, 0, BASE_W, BASE_H);
-    moon.fillStyle(0xdc2626, 0.9); moon.fillCircle(400, 46, 16); moon.fillStyle(0x000000, 0.35); moon.fillCircle(394, 42, 15);
+    moon.fillStyle(0xdc2626, 0.9); moon.fillCircle(560, 40, 15); moon.fillStyle(0x000000, 0.35); moon.fillCircle(554, 36, 14);
     objects.push(moon);
   }
+  let worldX = 0;
 
   // Ambient particles (simple rectangles, no physics)
   const fxKind = nightmare ? 'motes' : m.fx;
@@ -63,7 +85,7 @@ export function createBackdrop(scene, { mapIndex, nightmare = false, quality = '
       const r = createRng(8);
       for (let i = 0; i < 40; i += 1) {
         ctx.fillStyle = `rgba(120,20,40,${0.08 + r() * 0.1})`;
-        const x = r() * BASE_W, y = r() * 50, w = 30 + r() * 60, h = 6 + r() * 8;
+        const x = r() * BASE_W; const y = r() * 50; const w = 30 + r() * 60; const h = 6 + r() * 8;
         ctx.fillRect(x, y, w, h); ctx.fillRect(x - BASE_W, y, w, h);
       }
       scene.textures.addCanvas(fogKey, canvas);
@@ -75,9 +97,12 @@ export function createBackdrop(scene, { mapIndex, nightmare = false, quality = '
   let time = 0;
   return {
     objects,
+    get worldX() { return worldX; },
     update(dt, speed = 0) {
       time += dt;
-      const s = speed * dt / 1000;
+      const s = Math.max(0, speed) * dt / 1000;
+      worldX += s;
+      for (const l of layers) l.sprite.tilePositionX = Math.round(worldX * l.rate);
       if (fog) fog.tilePositionX += dt * 0.01 + s * 0.6;
       for (const p of fx) {
         const d = p.data.values;

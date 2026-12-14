@@ -1,6 +1,7 @@
 import { config } from '../config/index.js';
 import { createFileStore } from './fileStore.js';
 import { createPrismaStore } from './prismaStore.js';
+import { SAVE_VERSION } from '@pwd/game-rules';
 
 export const store = config.databaseUrl ? await createPrismaStore() : createFileStore();
 
@@ -15,8 +16,9 @@ export function withPlayer(id, fn) {
   const prev = queues.get(id) ?? Promise.resolve();
   const next = prev.then(async () => {
     const player = await store.load(id);
-    if (!player) {
-      const err = new Error('Player not found');
+    // Saves from older prototypes have another shape: treat them as unknown (log in again as Guest).
+    if (!player || player.v !== SAVE_VERSION) {
+      const err = new Error('ข้อมูลผู้เล่นเป็นเวอร์ชันเก่า — กรุณาเริ่มใหม่');
       err.status = 401;
       throw err;
     }

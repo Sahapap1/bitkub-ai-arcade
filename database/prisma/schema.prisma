@@ -1,5 +1,5 @@
-// Idle Team RPG (Pixel Wave Dungeon) — persistent data (MySQL).
-// Prototype: the whole player save is one JSON document in `state`; highestStage/gold are
+// Pixel Wave Dungeon — persistent data (MySQL).
+// Prototype: the whole player save is one JSON document in `state`; bestWave/gold are
 // copied to columns for leaderboards. Split into Hero / Item / Run tables in the Data Design phase.
 generator client {
   provider = "prisma-client-js"
@@ -14,11 +14,11 @@ model Player {
   id            String   @id @db.VarChar(32)
   name          String   @db.VarChar(24)
   walletAddress String?  @unique @db.VarChar(64) // Phase 3+
-  highestStage      Int      @default(0)
+  bestWave      Int      @default(0)
   gold          Int      @default(0)
   state         Json
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
 
-  @@index([highestStage])
+  @@index([bestWave])
 }

@@ -1,4 +1,4 @@
-import { mkdir, readFile, rename, writeFile, readdir } from 'node:fs/promises';
+import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -22,12 +22,6 @@ export function createFileStore() {
       const tmp = `${file(player.id)}.tmp`;
       await writeFile(tmp, JSON.stringify(player));
       await rename(tmp, file(player.id)); // atomic replace
-    },
-    async leaderboard(limit) {
-      await mkdir(DIR, { recursive: true });
-      const names = (await readdir(DIR)).filter((n) => n.endsWith('.json'));
-      const rows = await Promise.all(names.map(async (n) => JSON.parse(await readFile(path.join(DIR, n), 'utf8'))));
-      return rows.map((p) => ({ name: p.name, highestStage: p.highestStage ?? 0 })).sort((a, b) => b.highestStage - a.highestStage).slice(0, limit);
     },
   };
 }

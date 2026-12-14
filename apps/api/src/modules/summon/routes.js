@@ -9,8 +9,8 @@ import { reply } from '../player/routes.js';
 const router = Router();
 router.use(requireAuth);
 
-// Server-side randomness only.
+// Gold only (GDD 5.1, v3.0). Server-side randomness (VRF on-chain is ❓ TBD).
 router.post('/', validate(summonSchema), asyncHandler((req, res) =>
-  reply(res, (p) => summon(p, req.body, createRng(randomInt(2 ** 31)), Date.now()))));
+  reply(res, (p, now) => summon(p, req.body, createRng(randomInt(2 ** 31)), now))));
 
 export default router;

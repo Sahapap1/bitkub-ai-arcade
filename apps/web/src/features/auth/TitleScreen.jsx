@@ -23,7 +23,7 @@ export default function TitleScreen() {
           ))}
         </div>
         <h1 className="font-pixel text-4xl md:text-6xl text-amber-300 drop-shadow-[4px_4px_0_#7c2d12] leading-tight">PIXEL WAVE<br />DUNGEON</h1>
-        <p className="mt-2 text-slate-300">Idle Team RPG · Auto Battle · Hero Collector</p>
+        <p className="mt-2 text-slate-300">Idle Dungeon · Endless Wave · NFT Hero Collector</p>
       </div>
       <Panel className="p-5 w-full max-w-sm flex flex-col gap-3">
         <label className="text-xs text-slate-400" htmlFor="name">ชื่อผู้เล่น (ไม่บังคับ)</label>
@@ -34,7 +34,8 @@ export default function TitleScreen() {
         />
         <Button color="orange" size="lg" onClick={play} disabled={busy}>{busy ? '...' : '▶ Play as Guest'}</Button>
         <Button color="dark" size="sm" disabled title="Phase ถัดไป">Login with Email (เร็วๆ นี้)</Button>
-        <Button color="dark" size="sm" disabled title="On-chain: deferred (GDD 11)">Connect Wallet (ภายหลัง)</Button>
+        <Button color="dark" size="sm" disabled title="Phase 3">Connect Wallet (Phase 3)</Button>
+        <p className="text-[11px] text-slate-500 text-center">❓ GDD 12.2: Guest ยังเล่นได้ไหมเมื่อฮีโร่ทุกตัวเป็น NFT — ยังไม่สรุป</p>
         <p className="text-[11px] text-slate-500 text-center">Guest เล่นได้ทันที ข้อมูลผูกกับเบราว์เซอร์นี้</p>
       </Panel>
     </div>

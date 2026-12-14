@@ -11,6 +11,7 @@ const BTN = {
   blue: 'bg-sky-600 text-white', orange: 'bg-orange-500 text-white', brick: 'bg-red-700 text-white',
   purple: 'bg-violet-600 text-white', gold: 'bg-amber-400 text-amber-950', green: 'bg-emerald-500 text-emerald-950',
   red: 'bg-rose-600 text-white', gray: 'bg-slate-600 text-white', dark: 'bg-panel-2 text-slate-200',
+  leather: 'bg-amber-800 text-amber-50',
 };
 
 export function Button({ color = 'blue', size = 'md', className = '', children, ...rest }) {
@@ -34,7 +35,7 @@ export function RarityTag({ rarity, className = '' }) {
 }
 
 /** Square hero portrait with a rarity frame. */
-export function HeroPortrait({ heroId, size = 64, silhouette = false, star = 1, level, isNew, locked, dim, selected, onClick, children }) {
+export function HeroPortrait({ heroId, size = 64, silhouette = false, plus = 0, level, isNew, locked, dim, selected, onClick, children }) {
   const def = getHeroDef(heroId);
   const color = silhouette ? '#3b3463' : RARITY_COLOR[def.rarity];
   return (
@@ -45,21 +46,12 @@ export function HeroPortrait({ heroId, size = 64, silhouette = false, star = 1, 
       style={{ width: size, height: size, borderColor: color, boxShadow: `inset 0 0 ${size / 4}px ${color}55` }}
     >
       <img src={heroImage(heroId, silhouette)} alt={silhouette ? '???' : def.name} className="pixelated w-full h-full" draggable={false} />
-      {!silhouette && star > 1 && <span className="absolute top-0 right-0.5 font-pixel text-[9px] text-amber-300 drop-shadow-[1px_1px_0_#000]">{star}★</span>}
+      {!silhouette && plus > 0 && <span className="absolute top-0 right-0.5 font-pixel text-[10px] text-amber-300 drop-shadow-[1px_1px_0_#000]">+{plus}</span>}
       {!silhouette && level !== undefined && <span className="absolute bottom-0 left-0.5 font-pixel text-[9px] text-white drop-shadow-[1px_1px_0_#000]">Lv{level}</span>}
       {isNew && <span className="absolute -top-2 -left-2 font-pixel text-[8px] bg-rose-500 text-white px-1 animate-pulse">NEW</span>}
       {locked && <span className="absolute inset-0 flex items-center justify-center bg-black/50"><PixelIcon name="sword" size={18} /></span>}
       {children}
     </button>
-  );
-}
-
-/** ★★☆ display: filled up to star, empty up to max. */
-export function Stars({ star, max, className = '' }) {
-  return (
-    <span className={`font-pixel tracking-tight ${className}`} title={`${star}/${max} ★`}>
-      <span className="text-amber-300">{'★'.repeat(star)}</span><span className="text-slate-600">{'★'.repeat(Math.max(0, max - star))}</span>
-    </span>
   );
 }
 
@@ -100,20 +92,57 @@ export function Countdown({ to, prefix = '' }) {
   return <span>{prefix}{Math.floor(s / 60)}:{String(s % 60).padStart(2, '0')}</span>;
 }
 
-/** Title bar used by every sub page: back button, title, currencies. */
-export function PageHeader({ title, color, onBack, player, children }) {
+// One colour per menu (UI 1.1, v4.0 darker tones): `bg` fills the menu button and window header,
+// `color` is the lighter accent for text and edges on the dark UI.
+export const MENUS = [
+  { id: 'heroes', title: 'HEROES', icon: 'hero', bg: '#1e4a8a', color: '#60a5fa', btn: 'blue' },
+  { id: 'bag', title: 'BAG', icon: 'bag', bg: '#5a3a22', color: '#d6a06a', btn: 'leather' },
+  { id: 'dungeon', title: 'DUNGEON', icon: 'map', bg: '#9a4a12', color: '#fb923c', btn: 'orange' },
+  { id: 'blacksmith', title: 'BLACKSMITH', icon: 'hammer', bg: '#7f1d1d', color: '#f87171', btn: 'brick' },
+  { id: 'market', title: 'MARKET', icon: 'chest', bg: '#8a6a12', color: '#fbbf24', btn: 'gold' },
+  { id: 'shop', title: 'SHOP', icon: 'orb', bg: '#4c1d95', color: '#c084fc', btn: 'purple' },
+];
+
+/**
+ * Menu window (UI 4.1): one at a time, filling the battle area (status bar and hero cards included),
+ * never the left panel or the Top Bar. Closes with ✕, Esc, the same menu button, or a click on the margin.
+ * The header shows a small wave indicator and heroes alive, so the player knows the fight goes on.
+ */
+export function Window({ menu, onClose, waveTag, alive, alert, headerExtra, children }) {
+  useEffect(() => {
+    const onKey = (e) => { if (e.key === 'Escape') onClose(); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
   return (
-    <div className="flex items-center gap-3 px-4 py-2 bg-black/50 border-b-3 border-line">
-      <Button color="dark" size="sm" onClick={onBack}>◀ Lobby</Button>
-      <h1 className="font-pixel text-xl drop-shadow-[2px_2px_0_#000]" style={{ color }}>{title}</h1>
-      <div className="flex-1" />
-      {children}
-      {player && (
-        <div className="flex items-center gap-4 text-sm">
-          <Currency icon="gold" value={player.gold} className="text-amber-300" />
+    <>
+      <div className="absolute inset-0 bg-black/50" onClick={onClose} />
+      <div className="absolute inset-1.5 flex flex-col px-panel animate-pop" style={{ borderColor: menu.color }}>
+        <div className="flex items-center gap-3 px-3 py-1.5 border-b-3 shrink-0" style={{ background: menu.bg ?? `${menu.color}33`, borderColor: menu.color }}>
+          <PixelIcon name={menu.icon} size={18} />
+          <h1 className="font-pixel text-lg text-white drop-shadow-[2px_2px_0_#000]">{menu.title}</h1>
+          {headerExtra}
+          <div className="flex-1" />
+          <span className={`font-pixel text-[11px] px-2 py-0.5 bg-black/50 ${alert ? 'text-rose-400 animate-pulse' : 'text-slate-300'}`}>{alert ?? waveTag}</span>
+          {alive && <span className="font-pixel text-[11px] px-2 py-0.5 bg-black/50 text-slate-300" title="ฮีโร่ที่ยังมีชีวิต / ขนาดทีม">👥 {alive}</span>}
+          <Button size="sm" color="dark" onClick={onClose} aria-label="Close">✕</Button>
         </div>
-      )}
-    </div>
+        <div className="flex-1 min-h-0 overflow-hidden relative">{children}</div>
+      </div>
+    </>
+  );
+}
+
+/** Confirm popup (UI 11). */
+export function Confirm({ open, title, children, okLabel = 'ยืนยัน', okColor = 'orange', onOk, onCancel }) {
+  return (
+    <Modal open={open} onClose={onCancel} title={title} className="w-full max-w-md">
+      <div className="text-sm text-slate-200 flex flex-col gap-2">{children}</div>
+      <div className="flex gap-2 justify-end mt-4">
+        <Button color="dark" onClick={onCancel}>ยกเลิก</Button>
+        <Button color={okColor} onClick={onOk}>{okLabel}</Button>
+      </div>
+    </Modal>
   );
 }
 
@@ -122,16 +151,6 @@ export function Toast({ toast }) {
   return (
     <div key={toast.id} className={`fixed top-16 left-1/2 -translate-x-1/2 z-[60] animate-pop px-panel px-4 py-2 font-sans text-sm ${toast.kind === 'error' ? 'text-rose-300' : 'text-emerald-300'}`}>
       {toast.message}
-    </div>
-  );
-}
-
-export function RotateOverlay() {
-  return (
-    <div className="rotate-overlay fixed inset-0 z-[100] bg-ink flex-col items-center justify-center gap-4 text-center p-6">
-      <div className="text-5xl" style={{ animation: 'spin-slow 2s linear infinite' }}>📱</div>
-      <p className="font-pixel text-amber-300">กรุณาหมุนจอ</p>
-      <p className="text-sm text-slate-400">เกมนี้เล่นในแนวนอน (Landscape) เท่านั้น</p>
     </div>
   );
 }
