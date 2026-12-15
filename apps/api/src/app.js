@@ -12,6 +12,7 @@ import walletRoutes from './modules/wallet/routes.js';
 
 export function createApp() {
   const app = express();
+  app.set('trust proxy', 1);
   app.use(cors({ origin: config.corsOrigin }));
   app.use(express.json({ limit: '50kb' }));
 
@@ -27,3 +28,8 @@ export function createApp() {
   app.use(errorHandler);
   return app;
 }
+
+// Vercel's Express runtime can detect this file as the API entrypoint.
+// Export a callable Express application as the default export for that runtime.
+const app = createApp();
+export default app;

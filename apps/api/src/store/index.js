@@ -3,6 +3,10 @@ import { createFileStore } from './fileStore.js';
 import { createPrismaStore } from './prismaStore.js';
 import { SAVE_VERSION, MIN_SAVE_VERSION } from '@pwd/game-rules';
 
+if (process.env.VERCEL && !config.databaseUrl) {
+  throw new Error('DATABASE_URL is required when running on Vercel (fileStore is not persistent on serverless)');
+}
+
 export const store = config.databaseUrl ? await createPrismaStore() : createFileStore();
 
 // Requests for the same player run one after another, so two clicks can't

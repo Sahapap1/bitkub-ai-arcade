@@ -31,8 +31,6 @@ router.post('/guest', validate(guestLoginSchema), asyncHandler(async (req, res) 
  * anywhere gets nothing (it must be linked from inside an account first).
  */
 const LOGIN_TTL_MS = 5 * 60 * 1000;
-const LOGIN_MAX_PENDING = 5000;
-const loginChallenges = new Map(); // nonce -> { chain, address, issuedAt }
 const hits = new Map(); // ip -> [timestamps] (tiny throttle: this route needs no login)
 
 function throttle(req) {
@@ -50,19 +48,16 @@ router.post('/wallet/challenge', validate(walletChallengeSchema), asyncHandler(a
   const address = chain === 'kub' ? normalizeKub(req.body.address) : normalizeSol(req.body.address);
   if (!address) throw new HttpError(400, 'ที่อยู่ Wallet ไม่ถูกต้อง');
   const now = Date.now();
-  for (const [n, c] of loginChallenges) if (now - c.issuedAt > LOGIN_TTL_MS) loginChallenges.delete(n);
-  if (loginChallenges.size >= LOGIN_MAX_PENDING) throw new HttpError(429, 'ระบบไม่ว่าง ลองใหม่อีกครั้ง');
   const nonce = randomBytes(16).toString('hex');
-  loginChallenges.set(nonce, { chain, address, issuedAt: now });
+  await store.createChallenge(nonce, { kind: 'login', chain, address, issuedAt: now }, LOGIN_TTL_MS);
   res.json({ nonce, message: walletLoginMessage({ chain, address, nonce, issuedAt: now }) });
 }));
 
 router.post('/wallet/login', validate(walletSignatureSchema), asyncHandler(async (req, res) => {
   throttle(req);
   const { nonce, signature } = req.body;
-  const c = loginChallenges.get(nonce);
-  loginChallenges.delete(nonce); // single use, even when the check fails
-  if (!c || Date.now() - c.issuedAt > LOGIN_TTL_MS) throw new HttpError(400, 'คำขอหมดอายุ ลองเซ็นใหม่อีกครั้ง');
+  const c = await store.takeChallenge(nonce);
+  if (!c || c.kind !== 'login' || Date.now() - c.issuedAt > LOGIN_TTL_MS) throw new HttpError(400, 'คำขอหมดอายุ ลองเซ็นใหม่อีกครั้ง');
   const message = walletLoginMessage({ ...c, nonce });
   const ok = c.chain === 'kub' ? await verifyKub(c.address, message, signature) : verifySol(c.address, message, signature);
   if (!ok) throw new HttpError(400, 'ยืนยันลายเซ็นไม่ผ่าน กรุณาลองใหม่');

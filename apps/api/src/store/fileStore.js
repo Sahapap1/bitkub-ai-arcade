@@ -8,10 +8,28 @@ const file = (id) => path.join(DIR, `${id.replace(/[^a-zA-Z0-9_-]/g, '')}.json`)
 
 const CLAIMS = path.join(DIR, '..', 'paid-tx.json');
 let claimQueue = Promise.resolve(); // one claim at a time, so two players can't take the same transaction
+const challenges = new Map(); // nonce -> { kind, playerId, chain, address, issuedAt, expiresAt }
+const MAX_PENDING_CHALLENGES = 5000;
 
 export function createFileStore() {
   return {
     kind: 'file',
+    async createChallenge(nonce, data, ttlMs) {
+      const now = Date.now();
+      for (const [n, c] of challenges) if (now > c.expiresAt) challenges.delete(n);
+      if (challenges.size >= MAX_PENDING_CHALLENGES) {
+        const err = new Error('Too many pending challenges');
+        err.status = 429;
+        throw err;
+      }
+      challenges.set(nonce, { ...data, expiresAt: data.issuedAt + ttlMs });
+    },
+    async takeChallenge(nonce) {
+      const c = challenges.get(nonce);
+      challenges.delete(nonce);
+      if (!c || Date.now() > c.expiresAt) return null;
+      return c;
+    },
     /**
      * Claims a paid transaction (`chain:hash`) for one player, once and for all. Returns { ok: true } for the first
      * claimer (and again for the same player), { ok: false } if another player already owns it.

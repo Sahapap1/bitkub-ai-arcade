@@ -1,4 +1,4 @@
-const BASE = import.meta.env.VITE_API_URL ?? 'http://localhost:4100';
+const BASE = import.meta.env.VITE_API_URL ?? (import.meta.env.DEV ? 'http://localhost:4100' : '/api');
 const TOKEN_KEY = 'pwd.token';
 
 export const auth = {

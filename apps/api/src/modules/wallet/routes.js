@@ -16,11 +16,6 @@ const router = Router();
 router.use(requireAuth);
 
 const CHALLENGE_TTL_MS = 5 * 60 * 1000;
-const challenges = new Map(); // nonce -> { playerId, chain, address, issuedAt }
-
-function sweep(now) {
-  for (const [nonce, c] of challenges) if (now - c.issuedAt > CHALLENGE_TTL_MS) challenges.delete(nonce);
-}
 
 const normalize = (chain, address) => (chain === 'kub' ? normalizeKub(address) : normalizeSol(address));
 
@@ -36,9 +31,8 @@ router.post('/attach/challenge', validate(walletChallengeSchema), asyncHandler(a
   const address = normalize(chain, req.body.address);
   if (!address) throw new HttpError(400, 'ที่อยู่ Wallet ไม่ถูกต้อง');
   const now = Date.now();
-  sweep(now);
   const nonce = randomBytes(16).toString('hex');
-  challenges.set(nonce, { playerId: req.playerId, chain, address, issuedAt: now });
+  await store.createChallenge(nonce, { kind: 'attach', playerId: req.playerId, chain, address, issuedAt: now }, CHALLENGE_TTL_MS);
   res.json({ nonce, message: walletAttachMessage({ chain, address, playerId: req.playerId, nonce, issuedAt: now }) });
 }));
 
@@ -52,9 +46,8 @@ const serial = (fn) => {
 
 router.post('/attach', validate(walletSignatureSchema), asyncHandler(async (req, res) => {
   const { nonce, signature } = req.body;
-  const c = challenges.get(nonce);
-  challenges.delete(nonce); // single use, even when the check fails
-  if (!c || c.playerId !== req.playerId || Date.now() - c.issuedAt > CHALLENGE_TTL_MS) {
+  const c = await store.takeChallenge(nonce);
+  if (!c || c.kind !== 'attach' || c.playerId !== req.playerId || Date.now() - c.issuedAt > CHALLENGE_TTL_MS) {
     throw new HttpError(400, 'คำขอหมดอายุ ลองเชื่อมใหม่อีกครั้ง');
   }
   const message = walletAttachMessage({ ...c, playerId: req.playerId, nonce });
