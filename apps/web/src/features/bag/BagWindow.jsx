@@ -84,10 +84,10 @@ export default function BagWindow({ open }) {
             {!player.items.length && <p className="text-sm text-slate-500 p-3">No items yet — farm Maps 3–5 for weapons and armor (bosses drop more)</p>}
           </div>
         </Panel>
-        <Panel className="w-[clamp(220px,15vw,360px)] shrink-0 p-[clamp(12px,1.1vw,22px)] flex flex-col gap-3">
+        <Panel className="w-[clamp(220px,15vw,360px)] shrink-0 p-[clamp(10px,1.1vw,22px)] flex flex-col gap-[clamp(6px,1.1vh,12px)] overflow-y-auto scroll-thin">
           {item ? (
             <>
-              <div className="flex justify-center py-2 bg-black/40 border-2 border-black"><ItemIcon item={item} size="clamp(72px,5vw,96px)" /></div>
+              <div className="flex justify-center py-1.5 bg-black/40 border-2 border-black shrink-0"><ItemIcon item={item} size="min(clamp(56px,5vw,96px),8vh)" /></div>
               <div className="text-lg" style={{ color: RARITY_COLOR[item.rarity] }}>{itemName(item)} {item.plus > 0 && <span className="font-pixel text-amber-300">+{item.plus}</span>}</div>
               <div className="flex gap-1.5 items-center"><RarityTag rarity={item.rarity} />{item.nft && <span className="font-pixel text-[10px] px-1.5 py-0.5 bg-cyan-500 text-cyan-950">NFT</span>}<span className="text-xs text-slate-300"><UiIcon name={`slot_${item.slot}`} size="1.4em" /> {SLOT_LABEL[item.slot]}</span></div>
               <div className="text-sm font-pixel text-emerald-300">{statText(itemStats(item))}</div>
@@ -95,20 +95,19 @@ export default function BagWindow({ open }) {
                 ? <div className="text-xs text-slate-300">Usable by: {classesForWeapon(item.kind).map((c) => CLASS_INFO[c].label).join(', ')}</div>
                 : <div className="text-xs text-slate-300">Usable by any Class</div>}
               <div className="text-xs text-slate-400">Equipped by: {wearer ? getHeroDef(wearer.heroId).name : '—'}</div>
-              <div className="text-[11px] text-slate-500">Sell value: {item.sellGold.toLocaleString()} Gold (also what a drop is worth when the Bag is full)</div>
-              <div className="flex gap-2 mt-auto">
-                <Button color="brick" size="sm" className="flex-1" onClick={() => open('blacksmith', { tab: 'item', uid: item.uid })}>Enhance →</Button>
-                <Button color="blue" size="sm" className="flex-1" onClick={() => open('heroes', { uid: wearer?.uid, gear: true, itemSlot: item.slot })}>Equip on Hero →</Button>
-              </div>
-              {/* Dual Sell (UI v5.2 5): Gold for any unequipped item; Market for unequipped Epic+ only. */}
-              <div className="flex gap-2">
-                <span className="flex-1" title={item.sellBlock ?? `Sell for ${item.sellGold.toLocaleString()} Gold`}>
-                  <Button color={item.sellBlock ? 'gray' : 'gold'} size="sm" className="w-full" disabled={Boolean(item.sellBlock)} onClick={() => setSelling(item)}>
-                    Sell for Gold 🪙{item.sellGold.toLocaleString()}
+              <div className="text-[11px] text-slate-500" title="Also what a drop is worth when the Bag is full">Sell value: {item.sellGold.toLocaleString()} Gold</div>
+              {/* Actions: one full-width button per row so the label always stays inside its frame (narrow panel). */}
+              <div className="flex flex-col gap-2 mt-auto">
+                <Button color="brick" size="sm" className="w-full whitespace-nowrap" onClick={() => open('blacksmith', { tab: 'item', uid: item.uid })}>Enhance →</Button>
+                <Button color="blue" size="sm" className="w-full whitespace-nowrap" onClick={() => open('heroes', { uid: wearer?.uid, gear: true, itemSlot: item.slot })}>Equip on Hero →</Button>
+                {/* Dual Sell (UI v5.2 5): Gold for any unequipped item; Market for unequipped Epic+ only. */}
+                <span className="block" title={item.sellBlock ?? `Sell for ${item.sellGold.toLocaleString()} Gold`}>
+                  <Button color={item.sellBlock ? 'gray' : 'gold'} size="sm" className="w-full whitespace-nowrap inline-flex items-center justify-center gap-1.5" disabled={Boolean(item.sellBlock)} onClick={() => setSelling(item)}>
+                    Sell for Gold <UiIcon name="gold" size="1.3em" />{item.sellGold.toLocaleString()}
                   </Button>
                 </span>
-                <span className="flex-1" title={!item.nft ? 'Only Epic+ items can be sold on Market' : item.sellBlock ?? 'List on the Item Market'}>
-                  <Button color={item.nft && !item.sellBlock ? 'red' : 'gray'} size="sm" className="w-full" disabled={!item.nft || Boolean(item.sellBlock)}
+                <span className="block" title={!item.nft ? 'Only Epic+ items can be sold on Market' : item.sellBlock ?? 'List on the Item Market'}>
+                  <Button color={item.nft && !item.sellBlock ? 'red' : 'gray'} size="sm" className="w-full whitespace-nowrap" disabled={!item.nft || Boolean(item.sellBlock)}
                     onClick={() => open('market', { tab: 'items', uid: item.uid })}>Sell on Market →</Button>
                 </span>
               </div>
