@@ -16,7 +16,7 @@ description: How to run, change and ship Pixel Wave Dungeon (this repo). Read it
 |---|---|
 | Design docs implemented | `GDD_Game_v5.2.md` · `UI_Design_v5.2.md` · `Art_Design_v1.3.md` |
 | Branch with the latest work | `main` (merged from `version4` at `fdf56f4`) |
-| Save version | `SAVE_VERSION = 6` (accepts v3–v6, migrates on load) |
+| Save version | `SAVE_VERSION = 7` (accepts v3–v7, migrates on load) · v7 = free coupons + paid-summon ledger |
 | Tests | `npm test` → 22 rule tests pass (`npm test` prints 21; `node --test` in `packages/game-rules` prints 22 — counting difference only) |
 | Where the design docs live | Not in the repo. The owner keeps them outside it (e.g. `~/Desktop/ai_arcane/GDD_Game_vX.md`, `UI_Design_vX.md`, `Art_Design_vX.md`) and attaches them to the request |
 
@@ -120,6 +120,9 @@ npm run balance
 | v5.2 + Art v1.3 | `5e20732`, merged `fdf56f4` | 6-slot team, drag-out, empty-team lock (last squad keeps fighting), Sell for Gold, old saves load again |
 
 ## Open items (not done yet)
+
+- **Coin summon** (README "Coin summon: what is missing"): treasury address, payment contract for KUB Wallet (smart account),
+  Solana payments, Prisma claim table, real prices. New players start with 0 heroes + 3 Common coupons; Gold summon is off.
 
 - Art: separate sun/moon (`<area>_sun.png`) and 16/24 px item icons per slot and rarity (items still use emoji).
 - Market, top-up, wallet, Bag expansion: Phase 3 preview only (no payments exist in code).

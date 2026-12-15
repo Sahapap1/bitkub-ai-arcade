@@ -3,6 +3,7 @@ import { Toast } from './components/ui.jsx';
 import { DesktopOnly } from './features/game/Hud.jsx';
 import TitleScreen from './features/auth/TitleScreen.jsx';
 import GameScreen from './features/game/GameScreen.jsx';
+import WalletModal from './features/wallet/WalletModal.jsx';
 
 /** Title screen, then the battle as the home screen (UI v3.0: no Lobby). */
 export default function App() {
@@ -16,6 +17,7 @@ export default function App() {
       ) : (
         <GameScreen />
       )}
+      <WalletModal />
       <Toast toast={toast} />
       <DesktopOnly />
     </div>

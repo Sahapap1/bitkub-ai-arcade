@@ -42,6 +42,9 @@ export const api = {
   markItemsSeen: () => request('POST', '/player/items-seen'),
   settings: (s) => request('PUT', '/player/settings', s),
   summon: (count) => request('POST', '/summon', { count }),
+  couponSummon: (requestId) => request('POST', '/summon/coupon', { requestId }),
+  coinConfig: () => request('GET', '/summon/coin'),
+  coinSummon: (chain, count, txHash) => request('POST', '/summon/coin', { chain, count, txHash }),
   enhanceHero: (targetUid, fodderUid) => request('POST', '/blacksmith/hero', { targetUid, fodderUid }),
   enhanceItem: (itemUid) => request('POST', '/blacksmith/item', { itemUid }),
   equip: (heroUid, slot, itemUid) => request('POST', '/blacksmith/equip', { heroUid, slot, itemUid }),
@@ -51,4 +54,8 @@ export const api = {
   startRun: (mapIndex, nightmare = false) => request('POST', '/runs', { mapIndex, nightmare }),
   pauseRun: (opts) => request('POST', '/runs/pause', undefined, opts),
   resumeRun: () => request('POST', '/runs/resume'),
+  walletAttachChallenge: (chain, address) => request('POST', '/wallet/attach/challenge', { chain, address }),
+  walletLoginChallenge: (chain, address) => request('POST', '/auth/wallet/challenge', { chain, address }),
+  walletLogin: (nonce, signature) => request('POST', '/auth/wallet/login', { nonce, signature }),
+  walletAttach: (nonce, signature) => request('POST', '/wallet/attach', { nonce, signature }),
 };

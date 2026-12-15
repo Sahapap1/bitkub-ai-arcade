@@ -13,10 +13,10 @@ router.use(requireAuth);
  * Every request first brings the player up to "now": the Run is simulated, finished waves'
  * Gold / items / EXP go into the account and, after Stage 10 or a wipe, Stage 1 starts again (GDD v5.0 4.1).
  */
-const reply = (res, fn) => withPlayer(res.req.playerId, (player) => {
+const reply = (res, fn) => withPlayer(res.req.playerId, async (player) => {
   const now = Date.now();
   syncPlayer(player, now);
-  const extra = fn(player, now) ?? {};
+  const extra = (await fn(player, now)) ?? {}; // fn may be async (payment checks)
   return { ...extra, player: playerView(player, now) };
 }).then((body) => res.json(body));
 

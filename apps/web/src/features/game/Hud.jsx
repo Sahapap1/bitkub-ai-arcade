@@ -4,21 +4,23 @@ import { formatNumber } from '@pwd/shared/utils';
 import { getHeroDef, itemName, itemIcon, CLASS_INFO, MAPS, SLOT_ICON, SLOT_LABEL } from '@pwd/game-rules';
 import { Button, PixelIcon, MENUS } from '../../components/ui.jsx';
 import { heroImage } from '../../game/sprites/pixelArt.js';
+import WalletChip from '../wallet/WalletChip.jsx';
 
 export const short = (n) => (n >= 1e6 ? `${+(n / 1e6).toFixed(n >= 1e7 ? 0 : 1)}M` : n >= 1e4 ? `${+(n / 1e3).toFixed(1)}K` : formatNumber(n));
-/** Top Bar (UI 2.1): profile left; Gold and Settings right. */
+/** Top Bar (UI 2.1): profile left; Wallets, Gold and Settings right. */
 export function TopBar({ player, gold, onProfile, onGold, onSettings }) {
   const leader = player.heroes.find((h) => h.uid === player.team[0]) ?? player.heroes[0];
   return (
     <div className="h-[56px] shrink-0 flex items-center justify-between px-2 gap-2 bg-[#120f22] border-b-2 border-black">
       <button type="button" onClick={onProfile} className="hov flex items-center gap-2 p-1 pr-3 bg-panel border-2 border-line">
-        <img src={heroImage(leader.heroId)} alt="" className="pixelated w-9 h-9 bg-black/40" />
+        {leader ? <img src={heroImage(leader.heroId)} alt="" className="pixelated w-9 h-9 bg-black/40" /> : <span className="w-9 h-9 bg-black/40 flex items-center justify-center text-lg" aria-hidden="true">?</span>}
         <div className="text-left leading-tight">
           <div className="font-pixel text-sm text-white">{player.name}</div>
           <div className="text-[11px] text-slate-400">Team <span className="font-pixel text-amber-300">{player.team.length}/{player.teamSlots}</span></div>
         </div>
       </button>
       <div className="flex items-center gap-2">
+        <WalletChip />
         <button type="button" onClick={onGold} title="Top Up Gold" className="hov px-3 py-1.5 bg-panel border-2 border-line flex items-center gap-1.5 font-pixel text-lg text-amber-300">
           <PixelIcon name="gold" size={20} />{formatNumber(gold)}
         </button>

@@ -10,12 +10,18 @@ import {
   summon, enhanceHero, enhanceItem, equipItem, autoEquip, setTeam, playerView, newHero, rollSummon,
   nextTeamSlot, buyTeamSlot, stageRewards, applyRegen, GameError, heroStats, syncPlayer, itemStats,
   pausePlayerRun, resumePlayerRun, resurrectionCharges, RANGE, nightmareOpen, advanceRun, createRun, MAPS,
-  sellHeroForGold, sellItemForGold,
+  sellHeroForGold, sellItemForGold, redeemCoupon, grantPaidSummon, STARTER_HEROES, SAVE_VERSION, getHeroDef,
 } from '../index.js';
 
 const T0 = 1_700_000_000_000;
 const HOUR = 60 * 60 * 1000;
-const fresh = () => createPlayer({ id: 'p1', name: 'Tester', now: T0 });
+// New players own no heroes (they summon with coupons); most rule tests want a ready team, so give one here.
+const fresh = () => {
+  const p = createPlayer({ id: 'p1', name: 'Tester', now: T0 });
+  p.heroes = STARTER_HEROES.map((heroId) => ({ ...newHero(heroId, T0), isNew: false }));
+  p.team = p.heroes.map((h) => h.uid);
+  return p;
+};
 const N = { mapIndex: 0, nightmare: false };
 /** A player with the page open: a heartbeat every 4 s. */
 function playOnline(p, from, to, step = 4_000) {
@@ -166,7 +172,7 @@ test('Sell for Gold: any rarity, +10% per enhance, not in the team, never the la
   assert.equal(p.gold, gold + 2250);
   assert.throws(() => sellHeroForGold(p, { heroUid: p.team[0] }), /Remove from active team/);
   // Down to one hero: it cannot be sold even outside the team.
-  const solo = createPlayer({ id: 'p2', name: 'Solo', now: T0 });
+  const solo = fresh();
   solo.heroes = solo.heroes.slice(0, 1);
   solo.team = [];
   assert.throws(() => sellHeroForGold(solo, { heroUid: solo.heroes[0].uid }), /last remaining hero/);
@@ -345,4 +351,86 @@ test('a full Normal Run on every map ends (no stall) and every map has its farm 
     assert.ok(run.ended && ['cleared', 'wiped'].includes(run.endReason));
   }
   void RARITIES; void HEARTBEAT_TIMEOUT_MS;
+});
+
+// ---------- New player + free coupons ----------
+
+const getHeroDefRarity = (id) => getHeroDef(id).rarity;
+
+test('new player: no heroes, no team, no run, 3 unused Common coupons', () => {
+  const p = createPlayer({ id: 'n1', name: 'New', now: T0 });
+  assert.equal(p.heroes.length, 0);
+  assert.deepEqual(p.team, []);
+  syncPlayer(p, T0 + 5_000);
+  assert.equal(p.run, null, 'nothing to fight with yet');
+  const view = playerView(p, T0 + 5_000);
+  assert.deepEqual(view.coupons, { left: 3, total: 3, rarity: 'common' });
+  assert.equal(new Set(p.coupons.map((c) => c.id)).size, 3);
+});
+
+test('coupon summon: Common only, adds the hero to the collection, 1 coupon each', () => {
+  const p = createPlayer({ id: 'n2', name: 'New', now: T0 });
+  for (let i = 1; i <= 3; i += 1) {
+    const r = redeemCoupon(p, { requestId: `req-${i}-aaaaaaaa` }, createRng(i * 77), T0 + i);
+    assert.equal(r.heroes.length, 1);
+    assert.equal(r.couponsLeft, 3 - i);
+    assert.equal(getHeroDefRarity(r.heroes[0].heroId), 'common');
+    assert.ok(p.heroes.some((h) => h.uid === r.heroes[0].uid));
+  }
+  assert.equal(p.heroes.length, 3);
+  assert.equal(p.coupons.every((c) => c.usedAt && c.heroUid), true);
+});
+
+test('coupon summon: used up → refused; nothing changes', () => {
+  const p = createPlayer({ id: 'n3', name: 'New', now: T0 });
+  for (let i = 0; i < 3; i += 1) redeemCoupon(p, { requestId: `use-${i}-bbbbbbbb` }, createRng(i), T0);
+  const before = JSON.stringify(p);
+  assert.throws(() => redeemCoupon(p, { requestId: 'one-more-cccccccc' }, createRng(9), T0), (e) => e instanceof GameError && e.code === 'NO_COUPON');
+  assert.equal(JSON.stringify(p), before);
+});
+
+test('coupon summon: the same request id never uses a second coupon (double click / retry / reload)', () => {
+  const p = createPlayer({ id: 'n4', name: 'New', now: T0 });
+  const a = redeemCoupon(p, { requestId: 'same-click-dddddddd' }, createRng(5), T0);
+  const b = redeemCoupon(p, { requestId: 'same-click-dddddddd' }, createRng(6), T0 + 10);
+  assert.equal(b.replay, true);
+  assert.deepEqual(b.heroes, a.heroes, 'same hero returned');
+  assert.equal(p.heroes.length, 1);
+  assert.equal(p.coupons.filter((c) => !c.usedAt).length, 2);
+  // A different id is a different click and takes the next coupon.
+  redeemCoupon(p, { requestId: 'other-click-eeeeeeee' }, createRng(7), T0 + 20);
+  assert.equal(p.coupons.filter((c) => !c.usedAt).length, 1);
+});
+
+test('coupon replay log is capped', () => {
+  const p = createPlayer({ id: 'n5', name: 'New', now: T0 });
+  p.coupons = Array.from({ length: 50 }, (_, i) => ({ id: `c${i}`, rarity: 'common', usedAt: null, heroUid: null }));
+  for (let i = 0; i < 40; i += 1) redeemCoupon(p, { requestId: `log-${i}-ffffffff` }, createRng(i), T0);
+  assert.ok(Object.keys(p.couponLog).length <= 30);
+});
+
+test('old saves (v6) keep their heroes and get no coupons', () => {
+  const p = fresh();
+  p.v = 6; delete p.coupons; delete p.couponLog;
+  syncPlayer(p, T0 + 1000);
+  assert.equal(p.v, SAVE_VERSION);
+  assert.equal(p.heroes.length, 3);
+  assert.equal(playerView(p, T0 + 1000).coupons.left, 0);
+  assert.throws(() => redeemCoupon(p, { requestId: 'old-save-gggggggg' }, createRng(1), T0), /No free summon coupons/);
+});
+
+test('paid (coin) summon: no Gold taken, pity applies, the same payment never rolls twice', () => {
+  const p = createPlayer({ id: 'c1', name: 'Coin', now: T0 });
+  const gold = p.gold;
+  const a = grantPaidSummon(p, { count: 10, txKey: 'kub:0xaaa' }, createRng(3), T0);
+  assert.equal(a.heroes.length, 10);
+  assert.equal(p.heroes.length, 10);
+  assert.equal(p.gold, gold, 'Gold untouched');
+  assert.equal(p.stats.summons, 10);
+  const again = grantPaidSummon(p, { count: 10, txKey: 'kub:0xaaa' }, createRng(99), T0 + 5);
+  assert.equal(again.replay, true);
+  assert.deepEqual(again.heroes.map((h) => h.uid), a.heroes.map((h) => h.uid));
+  assert.equal(p.heroes.length, 10, 'no second roll');
+  grantPaidSummon(p, { count: 1, txKey: 'kub:0xbbb' }, createRng(4), T0 + 9);
+  assert.equal(p.heroes.length, 11, 'a different payment rolls');
 });

@@ -1,10 +1,10 @@
 import {
   STARTING_GOLD, SUMMON_COST, BAG_START_SLOTS, ITEM_GOLD_VALUE, RUN_RESTART_MS, HEARTBEAT_TIMEOUT_MS,
   TEAM_SLOT_UNLOCKS, START_TEAM_SLOTS, MAX_TEAM_SLOTS, LEGACY_SLOT_REFUND, MAP_COUNT, BOSS_STAGE, ITEM_SLOTS, isNftRarity, GAME_SPEED,
-  RARITIES, heroSellGold, itemSellGold,
+  RARITIES, heroSellGold, itemSellGold, NEW_PLAYER_COUPONS, COUPON_RARITY, COUPON_LOG_MAX,
 } from '@pwd/shared/constants';
-import { randomId, hashSeed } from '@pwd/shared/utils';
-import { STARTER_HEROES, HERO_CATALOG, getHeroDef, CLASS_INFO } from '../data/heroes.js';
+import { randomId, hashSeed, pick } from '@pwd/shared/utils';
+import { HERO_CATALOG, getHeroDef, CLASS_INFO } from '../data/heroes.js';
 import { MAPS } from '../data/maps.js';
 import { emptyEquip } from '../data/items.js';
 import { heroStats, powerScore } from './stats.js';
@@ -18,8 +18,8 @@ import { fail } from './errors.js';
 
 export { GameError } from './errors.js';
 
-// v5.0 saves: 5 maps × 10 stages; v6 = GDD v5.2 (max 6 team slots). Older saves are migrated in syncPlayer.
-export const SAVE_VERSION = 6;
+// v5.0 saves: 5 maps × 10 stages; v6 = GDD v5.2 (max 6 team slots); v7 = free summon coupons. Older saves are migrated in syncPlayer.
+export const SAVE_VERSION = 7;
 // Oldest save shape `migrate` understands (v3 = GDD v3.0–v4.1). Anything older is rejected by the API.
 export const MIN_SAVE_VERSION = 3;
 
@@ -29,20 +29,23 @@ export const newHero = (heroId, now) => ({
 });
 
 export function createPlayer({ id, name, now }) {
-  // ❓ GDD 11.1: the 3 starter heroes are tied to the account (Common/Uncommon are not sellable anyway).
-  const heroes = STARTER_HEROES.map((heroId) => ({ ...newHero(heroId, now), isNew: false }));
+  // New players own no heroes and have no team: they summon their first hero with the free coupons.
   return {
     v: SAVE_VERSION,
     id,
     name,
     createdAt: now,
     gold: STARTING_GOLD,
-    heroes,
+    heroes: [],
     items: [],
     bagSlots: BAG_START_SLOTS,
     teamSlots: START_TEAM_SLOTS,
-    team: heroes.map((h) => h.uid),
+    team: [],
     pity: 0,
+    // Free Common-only summons: each coupon works once; couponLog remembers request ids so a repeated request is a no-op.
+    coupons: Array.from({ length: NEW_PLAYER_COUPONS }, () => ({ id: randomId('c'), rarity: COUPON_RARITY, usedAt: null, heroUid: null })),
+    couponLog: {},
+    paidTxs: {}, // coin summons already granted, by chain:txHash
     map: { index: 0, nightmare: false }, // where the team farms now (GDD v5.0 3)
     cleared: {}, // mapId -> { normal: true, nightmare: true } — Stage 10 beaten (opens that map's Nightmare)
     run: null,
@@ -136,6 +139,10 @@ function migrate(player) {
   }
   if (player.team.length > MAX_TEAM_SLOTS) player.team = player.team.slice(0, MAX_TEAM_SLOTS);
   if (player.run && player.run.team.length > MAX_TEAM_SLOTS) player.run = null; // a fresh Stage 1 with the 6
+  // v7: coupons are for new players only; existing accounts keep their heroes and get none.
+  player.coupons ??= [];
+  player.couponLog ??= {};
+  player.paidTxs ??= {};
   player.v = SAVE_VERSION;
 }
 
@@ -281,16 +288,15 @@ export function markItemsSeen(player) {
 
 // ---------- Shop ----------
 
-/** Summon with Gold only (GDD 5.1). Epic+ heroes are NFTs (GDD v5.0 6). */
-export function summon(player, { count }, rng, now) {
-  const cost = SUMMON_COST[count];
-  if (player.gold < cost) fail('NOT_ENOUGH_GOLD', 'Not enough Gold');
-  player.gold -= cost;
+/**
+ * Rolls `count` heroes into the collection (pity applies). Shared by the Gold summon and the paid (coin) summon.
+ * Minting on-chain comes with the Marketplace (Phase 3); for now heroes are off-chain records.
+ */
+function grantSummon(player, count, rng, now) {
   const owned = new Set(player.heroes.map((h) => h.heroId));
   const { heroIds, pity } = rollSummon(rng, { count, pity: player.pity });
   player.pity = pity;
   player.stats.summons += count;
-  // Minting on-chain comes with the Marketplace (Phase 3); for now heroes are off-chain records.
   const heroes = heroIds.map((heroId) => {
     const h = newHero(heroId, now);
     const duplicate = owned.has(heroId);
@@ -299,6 +305,55 @@ export function summon(player, { count }, rng, now) {
     return { ...h, duplicate };
   });
   return { heroes, pity };
+}
+
+/**
+ * Hero summon paid with coins: the caller has already verified the payment on the chain and claimed `txKey` (chain:hash)
+ * globally. The result is remembered per transaction, so the same payment can never roll twice (replay returns it).
+ */
+export function grantPaidSummon(player, { count, txKey }, rng, now) {
+  player.paidTxs ??= {};
+  const done = player.paidTxs[txKey];
+  if (done) return { ...done, replay: true };
+  const { heroes, pity } = grantSummon(player, count, rng, now);
+  player.paidTxs[txKey] = { heroes, pity, count, at: now };
+  return { heroes, pity, count, replay: false };
+}
+
+/** Summon with Gold only (GDD 5.1). Epic+ heroes are NFTs (GDD v5.0 6). */
+export function summon(player, { count }, rng, now) {
+  const cost = SUMMON_COST[count];
+  if (player.gold < cost) fail('NOT_ENOUGH_GOLD', 'Not enough Gold');
+  player.gold -= cost;
+  return grantSummon(player, count, rng, now);
+}
+
+/**
+ * [Free summon] with one coupon: always a Common hero, one coupon per summon. The server alone knows which coupons are
+ * unused. `requestId` makes it safe to repeat (double click, retry, reload): the 2nd call with the same id returns the
+ * first result and uses no coupon.
+ */
+export function redeemCoupon(player, { requestId }, rng, now) {
+  player.coupons ??= [];
+  player.couponLog ??= {};
+  const left = () => player.coupons.filter((c) => !c.usedAt).length;
+  const done = player.couponLog[requestId];
+  if (done) return { heroes: done.heroes, couponsLeft: left(), replay: true };
+  const coupon = player.coupons.find((c) => !c.usedAt);
+  if (!coupon) fail('NO_COUPON', 'No free summon coupons left');
+  const pool = HERO_CATALOG.filter((h) => h.rarity === coupon.rarity);
+  const def = pick(rng, pool);
+  const owned = player.heroes.some((h) => h.heroId === def.id);
+  const hero = newHero(def.id, now);
+  player.heroes.push(hero);
+  coupon.usedAt = now;
+  coupon.heroUid = hero.uid;
+  player.stats.summons += 1;
+  const heroes = [{ ...hero, duplicate: owned }];
+  player.couponLog[requestId] = { heroes, at: now };
+  const ids = Object.keys(player.couponLog);
+  for (const id of ids.slice(0, Math.max(0, ids.length - COUPON_LOG_MAX))) delete player.couponLog[id];
+  return { heroes, couponsLeft: left(), replay: false };
 }
 
 // ---------- Runs ----------
@@ -394,10 +449,12 @@ export function playerView(player, now) {
     team: player.team,
     teamPending: Boolean(player.run) && (runUids.length !== player.team.length || runUids.some((u, i) => player.team[i] !== u)),
     pity: player.pity,
+    coupons: { left: (player.coupons ?? []).filter((c) => !c.usedAt).length, total: (player.coupons ?? []).length, rarity: COUPON_RARITY },
     run: player.run ? runView(player.run, now) : null,
     lastSummary: player.lastSummary,
     stats: player.stats,
     settings: player.settings,
+    wallets: player.wallets ?? {},
     serverTime: now,
   };
 }

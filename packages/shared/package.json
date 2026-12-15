@@ -8,7 +8,8 @@
     ".": "./index.js",
     "./constants": "./constants/index.js",
     "./validation": "./validation/index.js",
-    "./utils": "./utils/index.js"
+    "./utils": "./utils/index.js",
+    "./chains": "./chains/index.js"
   },
   "dependencies": {
     "zod": "^4.6.7"

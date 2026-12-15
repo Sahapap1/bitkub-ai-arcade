@@ -10,11 +10,17 @@
   },
   "dependencies": {
     "@fontsource/silkscreen": "^5.3.1",
+    "@privy-io/react-auth": "^3.53.1",
     "@pwd/game-rules": "*",
     "@pwd/shared": "*",
+    "@solana-program/system": "^0.16.0",
+    "@solana-program/token": "^0.18.0",
+    "@solana/kit": "^8.6.0",
+    "@walletconnect/ethereum-provider": "^2.25.0",
     "phaser": "^3.90.0",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "viem": "^2.58.13"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.3.5",

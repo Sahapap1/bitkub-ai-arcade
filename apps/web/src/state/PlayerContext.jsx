@@ -58,9 +58,9 @@ export function PlayerProvider({ children }) {
   }, [act]);
 
   const value = useMemo(() => ({
-    player, booting, act, refresh, login, logout, notify, toast,
+    player, booting, act, accept, refresh, login, logout, notify, toast,
     serverNow: () => Date.now() + clockOffset.current,
-  }), [player, booting, act, refresh, login, logout, notify, toast]);
+  }), [player, booting, act, accept, refresh, login, logout, notify, toast]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

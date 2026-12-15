@@ -78,3 +78,28 @@ canvas, .pixelated { image-rendering: pixelated; image-rendering: crisp-edges; }
 .animate-slide-wave { animation: slide-wave 300ms ease-out; }
 @keyframes frame-in { from { opacity: 0; } to { opacity: 1; } }
 .animate-frame-in { animation: frame-in 1s ease-out; }
+
+/* PixelLab UI kit "pwd-ui-kit" (template cca85b75…, Dec 2026): 9-slice frames drawn at 1:1 so the pixels stay crisp.
+   panel.png 160×81, slice 14 · button.png 82×33 (text removed), slice 7 6. Source PNGs: src/assets/ui/. */
+.ui-frame {
+  border: 14px solid transparent;
+  border-image: url('./assets/ui/panel.png') 14 / 14px / 0 round;
+  background-color: #17142a;
+  background-clip: padding-box !important;
+  box-shadow: 0 4px 0 #0008;
+  image-rendering: pixelated;
+}
+.ui-btn {
+  font-family: var(--font-pixel);
+  color: #fff;
+  text-shadow: 1px 1px 0 #7c2d12;
+  border: solid transparent;
+  border-width: 7px 6px;
+  border-image: url('./assets/ui/button.png') 7 6 fill / 7px 6px / 0 stretch;
+  background: none;
+  image-rendering: pixelated;
+  transition: transform 80ms, filter 80ms;
+}
+.ui-btn:not(:disabled):hover { filter: brightness(1.12) drop-shadow(0 0 3px #fbbf24aa); }
+.ui-btn:not(:disabled):active { transform: translateY(2px); filter: brightness(0.9); }
+.ui-btn:disabled { filter: grayscale(0.8) brightness(0.6); cursor: not-allowed; }

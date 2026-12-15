@@ -109,4 +109,10 @@ export const NIGHTMARE_REWARD = 6; // Gold / EXP ×6 in Nightmare
 // Summon: Gold only (GDD 5.1, v3.0).
 export const SUMMON_RATES = Object.freeze({ mythic: 0.003, legendary: 0.017, epic: 0.06, rare: 0.12, uncommon: 0.25, common: 0.55 }); // v4.0
 export const SUMMON_COST = Object.freeze({ 1: 1000, 10: 9000 });
+// Summons are paid with crypto coins only for now (plus the free coupons). Gold summon code stays; flip this to bring it back.
+export const GOLD_SUMMON_ENABLED = false;
+// New players start with no heroes and 3 free Common-only summon coupons (1 coupon = 1 summon, used once).
+export const NEW_PLAYER_COUPONS = 3;
+export const COUPON_RARITY = 'common';
+export const COUPON_LOG_MAX = 30; // remembered request ids (replay protection)
 export const PITY_LIMIT = 50; // ⚙️ guaranteed Epic+ on the 50th pull without one

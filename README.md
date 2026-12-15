@@ -132,6 +132,68 @@ Old saves (v1 or main-branch format) are rejected with 401; the client then retu
   BEST / map / BOSS IN, speed + AUTO, and the big SHOP button. Darker menu colours, hover / pressed states on every button.
   No decorative frame. Desktop only (phones get a notice). Heroes window: bigger team slots with ✕ to remove.
 
+## New players, free coupons and coin summon (save v7)
+
+- **Start:** a new Guest owns **no heroes and no team**. The game opens the **Shop** by itself; 3 **free coupons** are waiting.
+  Heroes → Team must be set by the player after the first summon (empty-team rule of v5.2).
+- **Coupons:** `player.coupons` (3 × Common, each `usedAt` once). `POST /summon/coupon { requestId }`: the server picks a
+  **Common** hero, takes one unused coupon and remembers the `requestId`, so a double click, retry or reload cannot spend a
+  second coupon (the same id returns the same hero). Counts come only from the server; the Shop shows "N / 3 left".
+- **Old saves** (v6) keep their heroes and get no coupons.
+- **Gold summon is OFF** (`GOLD_SUMMON_ENABLED = false` in `packages/shared/constants`; `POST /summon` answers 403). Summons
+  are free coupons or coins only for now.
+- **Coin summon:** test price **0.0001 per summon on each chain** (`COIN_PRICE_KUB`, `COIN_PRICE_SOL`, set separately, never
+  shared). The Shop shows chain, coin, price, balance, asks to confirm, re-checks wallet / network / balance, sends one
+  transfer to `COIN_TREASURY_KUB`, then waits for the **server** to verify it on the chain.
+  `POST /summon/coin { chain, count, txHash }` checks: tx succeeded · sent **from the wallet linked to this account** · **to the
+  treasury** · value ≥ price × count · right chain id · `COIN_CONFIRMATIONS` blocks · the hash was never used (claimed once in
+  `apps/api/data/paid-tx.json`, plus a per-player result so the same payment replays the same hero). Nothing before the grant
+  changes the account. A payment sent but not yet credited is saved in the browser and finished on the next Shop visit.
+
+### Coin summon: what is missing (not done on purpose)
+
+1. **`COIN_TREASURY_KUB`** — a receiving address you own. Without it the Shop says "opens soon" and charges nothing.
+2. **No payment contract exists** (`contracts/` is empty) and none was invented. A plain transfer cannot be verified for
+   **smart-account wallets (KUB Wallet)**: the bundler, not the player, is `tx.from`. The Shop blocks KUB Wallet from paying
+   until a small payment contract that emits an event (`Paid(player, amount)`, evmVersion istanbul) is deployed and verified
+   on KubScan, and the server reads that event instead. MetaMask / OKX / Rabby / Privy wallets work with plain transfers.
+3. **Solana payments** are not built (needs a Phantom transfer + `getTransaction` verification). The tab shows the price and
+   says "not available yet".
+4. **Database store:** the one-time claim ledger exists for the file store only. With `DATABASE_URL` set, coin summon stays closed
+   until a `PaidTx` table (unique `chain:hash`) is added to the Prisma schema.
+5. **Real prices** (0.0001 is a test value) and a hero **randomness** source on-chain (VRF / commit-reveal, see the Builder Hub
+   "entropy" kit) if rolls must be provable. Today the server rolls with its own RNG.
+6. Final transfer to a real wallet was only exercised against a fake chain; do one real KUB test with a tiny amount first.
+
+## Wallets: KUB + Solana (in the game)
+
+- **Where:** Top Bar, left of Gold: `Connect Wallet`, then one compact line per chain (`KUB 0x1234...ABCD`, `SOL 7xK9...pQ2m`).
+  Click a line to open the **WALLETS** window. Also reachable from Profile and the title screen.
+- **KUB Chain:** KUB Wallet through its in-app browser (EIP-6963 `com.kubwallet`) or WalletConnect (needs
+  `VITE_WALLETCONNECT_PROJECT_ID`), plus any other EIP-6963 browser wallet (MetaMask, needed for testnet).
+  Detects the wrong network and offers a switch. Balance comes from the public KUB RPC.
+  Follows the official KUB Wallet docs (copy in `../docs/kub-wallet`): live EIP-6963 discovery (late announcements too),
+  one-tap connect from the Top Bar when KUB Wallet is the only provider (its in-app browser), KUB Wallet first in the
+  WalletConnect QR window, a fresh pairing after a stale/expired session, `rpc.bitkubchain.io` + `rpc.kubchain.io`
+  fallback, and a hint to revoke the app in KUB Wallet (Profile → App Authorization) after disconnecting.
+- **Other options (Builder Hub "Multi-wallet Connect" + "Privy on KUB" kits):** OKX Wallet, Rabby, MetaMask (connect when
+  found, install link when not), any other EIP-6963 wallet (impostor names shown as "Browser wallet"), WalletConnect QR
+  for other phone wallets (`VITE_WALLETCONNECT_PROJECT_ID`), and Google / Email through a Privy embedded wallet
+  (`VITE_PRIVY_APP_ID`; the Privy bundle loads only when picked, and a Privy failure never breaks the game).
+- **Solana:** Phantom extension. Balance comes from the cluster in `VITE_SOLANA_CLUSTER` (Phantom does not tell a
+  page which cluster it is on, so the window says which one the game reads).
+- **Account recovery:** on the title screen, “Sign in with this wallet” signs a one-time, free message. The server
+  finds and returns only the existing account attached to that address; it never moves data between accounts. First,
+  play as Guest and attach a wallet to that signed-in account from the Wallet window. `POST /wallet/attach/challenge`
+  and `POST /wallet/attach` verify that account-specific message (KUB: EOA recovery or ERC-1271 on chain 96; Solana:
+  ed25519). A wallet already attached to another account is refused (409). There is no unlink or replace flow; old
+  saved wallet attachments remain valid for sign-in.
+- **Code:** `packages/shared/chains` (networks, explorer URLs, account messages) · `apps/api/src/modules/wallet` ·
+  `apps/web/src/services/wallet/{kub,sol}.js` (adapters) · `apps/web/src/state/WalletContext.jsx` (state, account
+  `requireWallet`, `sendKub` legacy tx tracking) · `apps/web/src/features/wallet` (window + Top Bar chip).
+
+## PROTOTYPE placeholders (v3.0 leaves these open)
+
 ## PROTOTYPE placeholders (⚙️ numbers to tune)
 
 | Topic | What the code does now | Where |

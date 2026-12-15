@@ -15,11 +15,17 @@ const BTN = {
 };
 
 export function Button({ color = 'blue', size = 'md', className = '', children, ...rest }) {
+  // Orange (the main action colour) uses the PixelLab button image; its 7 px frame replaces part of the padding.
+  if (color === 'orange') {
+    const isz = size === 'lg' ? 'px-5 py-1.5 text-lg' : size === 'sm' ? 'px-1 py-0 text-[11px]' : 'px-3 py-0.5 text-sm';
+    return <button type="button" className={`ui-btn uppercase tracking-wide ${isz} ${className}`} {...rest}>{children}</button>;
+  }
   const sz = size === 'lg' ? 'px-6 py-3 text-lg' : size === 'sm' ? 'px-2 py-1 text-[11px]' : 'px-4 py-2 text-sm';
   return <button type="button" className={`px-btn uppercase tracking-wide ${BTN[color]} ${sz} ${className}`} {...rest}>{children}</button>;
 }
 
-export const Panel = ({ className = '', children, ...rest }) => <div className={`px-panel ${className}`} {...rest}>{children}</div>;
+/** Section container: the PixelLab 9-slice frame (`.ui-frame`). Small cards keep `.px-panel`. */
+export const Panel = ({ className = '', children, ...rest }) => <div className={`ui-frame ${className}`} {...rest}>{children}</div>;
 
 export function Currency({ icon, value, className = '', digits }) {
   return (
@@ -119,7 +125,7 @@ export function Window({ menu, onClose, waveTag, alive, alert, headerExtra, chil
   return (
     <>
       <div className="absolute inset-0 bg-black/50" onClick={onClose} />
-      <div className="absolute inset-1.5 flex flex-col px-panel animate-pop" style={{ borderColor: menu.color }}>
+      <div className="absolute inset-1.5 flex flex-col ui-frame animate-pop">
         <div className="flex items-center gap-3 px-3 py-1.5 border-b-3 shrink-0" style={{ background: menu.bg ?? `${menu.color}33`, borderColor: menu.color }}>
           <PixelIcon name={menu.icon} size={18} />
           <h1 className="font-pixel text-lg text-white drop-shadow-[2px_2px_0_#000]">{menu.title}</h1>
@@ -157,7 +163,7 @@ export function Confirm({ open, title, children, okLabel = 'Confirm', okColor = 
 export function Toast({ toast }) {
   if (!toast) return null;
   return (
-    <div key={toast.id} className={`fixed top-16 left-1/2 -translate-x-1/2 z-[60] animate-pop px-panel px-4 py-2 font-sans text-sm ${toast.kind === 'error' ? 'text-rose-300' : 'text-emerald-300'}`}>
+    <div key={toast.id} className={`fixed top-16 left-1/2 -translate-x-1/2 z-[60] animate-pop ui-frame px-3 py-1 font-sans text-sm ${toast.kind === 'error' ? 'text-rose-300' : 'text-emerald-300'}`}>
       {toast.message}
     </div>
   );

@@ -38,5 +38,5 @@ export const errorHandler = (err, _req, res, _next) => {
   if (err instanceof GameError) return res.status(err.status).json({ error: err.message, code: err.code });
   const status = err.status ?? 500;
   if (status >= 500) console.error(err);
-  return res.status(status).json({ error: status >= 500 ? 'Internal server error' : err.message, details: err.details });
+  return res.status(status).json({ error: status >= 500 ? 'Internal server error' : err.message, code: err.code, details: err.details });
 };

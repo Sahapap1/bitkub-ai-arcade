@@ -9,6 +9,7 @@ import { Button, Modal, Window, MENUS } from '../../components/ui.jsx';
 import {
   TopBar, StagePanel, ShopButton, LeftPanel, HeroCards, EpicToast, FarmSummary, useToasts, itemToast, isEpicPlus, summaryText,
 } from './Hud.jsx';
+import { useWallet, shortAddr } from '../../state/WalletContext.jsx';
 import SettingsModal from '../lobby/SettingsModal.jsx';
 import HeroesWindow from '../heroes/HeroesPage.jsx';
 import BagWindow from '../bag/BagWindow.jsx';
@@ -115,22 +116,34 @@ export default function GameScreen() {
 
   // Minimum 1 Hero Rule (GDD v5.2 4.4): with 0 heroes in the team, Heroes stays open and every other screen is locked.
   const teamEmpty = player.team.length === 0;
-  const LOCK_MSG = 'Assign at least 1 hero to your team before leaving this screen.';
+  // New player (no heroes yet): the Shop is open so the first hero can be summoned with the free coupons.
+  // It stays open until a team exists, so the summon reveal is not cut off by the empty-team lock.
+  const [starting, setStarting] = useState(() => player.heroes.length === 0);
+  const startingRef = useRef(starting);
+  useEffect(() => { if (player.team.length > 0) setStarting(false); }, [player.team.length]);
+  startingRef.current = starting;
+  const noHeroes = player.heroes.length === 0;
+  const shopOpenWhileEmpty = teamEmpty && starting;
   const open = useCallback((id, arg = null) => {
     if (!playerRef.current.team.length) {
-      if (id === 'heroes') setWin({ id, arg });
-      else notify(LOCK_MSG);
+      if (id === 'heroes' || (id === 'shop' && startingRef.current)) setWin({ id, arg });
+      else notify(playerRef.current.heroes.length === 0 ? 'Summon your first hero to begin.' : 'Assign at least 1 hero to your team before leaving this screen.');
       return;
     }
     setWin((w) => (w?.id === id && !arg ? null : { id, arg }));
     if (id === 'dungeon') localStorage.setItem(SEEN_NM, String(nightmareCount(playerRef.current)));
   }, [notify]);
   const close = useCallback(() => {
-    if (!playerRef.current.team.length) { notify(LOCK_MSG); return; }
+    if (!playerRef.current.team.length) { notify(playerRef.current.heroes.length === 0 ? 'Summon your first hero to begin.' : 'Assign at least 1 hero to your team before leaving this screen.'); return; }
     setWin(null);
   }, [notify]);
   // Reopening the game with an empty team (the tab was closed meanwhile) lands in Heroes.
-  useEffect(() => { if (teamEmpty && win?.id !== 'heroes') setWin({ id: 'heroes', arg: null }); }, [teamEmpty, win?.id]);
+  // A brand-new player lands in the Shop (free coupons); everyone else with an empty team lands in Heroes.
+  useEffect(() => {
+    if (!teamEmpty) return;
+    if (noHeroes && win?.id !== 'shop') setWin({ id: 'shop', arg: null });
+    else if (!noHeroes && win?.id !== 'heroes' && !(starting && win?.id === 'shop')) setWin({ id: 'heroes', arg: null });
+  }, [teamEmpty, noHeroes, starting, win?.id]);
 
   const next = player.nextSlot;
   const badges = {
@@ -177,7 +190,7 @@ export default function GameScreen() {
         <div className="w-[clamp(170px,15.6vw,300px)] shrink-0 flex flex-col gap-2 p-2 bg-[#120f22] border-l-2 border-black">
           <StagePanel hud={liveHud} player={player} />
           <div className="flex-1" />
-          <ShopButton active={win?.id === 'shop'} onClick={() => open('shop')} disabled={teamEmpty} />
+          <ShopButton active={win?.id === 'shop'} onClick={() => open('shop')} disabled={teamEmpty && !shopOpenWhileEmpty} />
         </div>
       </div>
 
@@ -189,6 +202,7 @@ export default function GameScreen() {
 
 /** Profile: farm record, Collection, Wallet. */
 function ProfileModal({ open, onClose, player }) {
+  const { openWallet } = useWallet();
   const owned = new Set(player.heroes.map((h) => h.heroId)).size;
   return (
     <Modal open={open} onClose={onClose} title={player.name} className="w-full max-w-sm">
@@ -198,7 +212,9 @@ function ProfileModal({ open, onClose, player }) {
         <div className="flex justify-between"><span className="text-slate-400">Collection</span><span className="font-pixel">{owned} / {HERO_CATALOG.length}</span></div>
         <div className="flex justify-between"><span className="text-slate-400">Heroes owned</span><span className="font-pixel">{player.heroes.length}</span></div>
         <div className="flex justify-between"><span className="text-slate-400">Team slots</span><span className="font-pixel">{player.teamSlots} / 6</span></div>
-        <Button color="gold" disabled title="Phase 3">Connect Wallet (Phase 3)</Button>
+        <div className="flex justify-between"><span className="text-slate-400">KUB Wallet</span><span className="font-pixel text-xs">{player.wallets?.kub ? shortAddr(player.wallets.kub.address) : 'Not attached'}</span></div>
+        <div className="flex justify-between"><span className="text-slate-400">Solana Wallet</span><span className="font-pixel text-xs">{player.wallets?.sol ? shortAddr(player.wallets.sol.address) : 'Not attached'}</span></div>
+        <Button color="gold" onClick={() => { onClose(); openWallet(); }}>Manage Wallet</Button>
         <Button color="dark" onClick={onClose}>Close</Button>
       </div>
     </Modal>

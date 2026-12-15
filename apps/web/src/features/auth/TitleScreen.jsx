@@ -1,16 +1,29 @@
 import { useState } from 'react';
 import { usePlayer } from '../../state/PlayerContext.jsx';
+import { useWallet } from '../../state/WalletContext.jsx';
 import { Button, Panel } from '../../components/ui.jsx';
 import { heroImage } from '../../game/sprites/pixelArt.js';
 
 export default function TitleScreen() {
   const { login } = usePlayer();
+  const { openWallet, kub, sol, signInWithWallet, linking } = useWallet();
   const [name, setName] = useState('');
   const [busy, setBusy] = useState(false);
 
   const play = async () => {
     setBusy(true);
     await login(name.trim() || undefined);
+    setBusy(false);
+  };
+
+  const signIn = async () => {
+    const chain = kub.status === 'connected' ? 'kub' : sol.status === 'connected' ? 'sol' : null;
+    if (!chain) {
+      openWallet({ focus: 'kub', reason: 'Connect the wallet linked to your game account to sign in' });
+      return;
+    }
+    setBusy(true);
+    await signInWithWallet(chain);
     setBusy(false);
   };
 
@@ -33,10 +46,13 @@ export default function TitleScreen() {
           className="bg-black/50 border-2 border-line px-3 py-2 outline-none focus:border-amber-300"
         />
         <Button color="orange" size="lg" onClick={play} disabled={busy}>{busy ? '...' : '▶ Play as Guest'}</Button>
+        <Button color="green" size="lg" onClick={signIn} disabled={busy || Boolean(linking)}>
+          {busy || linking?.startsWith('signin:') ? 'Signing in...' : 'Sign in with this wallet'}
+        </Button>
+        <p className="text-[11px] text-slate-500 text-center">Sign a free message to return to the game account linked to your wallet. No transaction or transfer.</p>
         <Button color="dark" size="sm" disabled title="Next phase">Login with Email (soon)</Button>
-        <Button color="dark" size="sm" disabled title="Phase 3">Connect Wallet (Phase 3)</Button>
-        <p className="text-[11px] text-slate-500 text-center">❓ GDD 11.2: Guest login vs wallet flow is still open</p>
-        <p className="text-[11px] text-slate-500 text-center">Guests can play right away · progress is tied to this browser</p>
+        <Button color="dark" size="sm" onClick={() => openWallet({ reason: 'Connect a wallet now; after you enter your existing game account, attach it to that account' })}>Connect Wallet</Button>
+        <p className="text-[11px] text-slate-500 text-center">Guests can play right away. Attach a wallet from your account to recover progress after clearing browser data.</p>
       </Panel>
     </div>
   );
