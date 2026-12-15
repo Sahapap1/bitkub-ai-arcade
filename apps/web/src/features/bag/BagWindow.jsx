@@ -1,14 +1,21 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { RARITIES, RARITY_COLOR, RARITY_LABEL, CLASSES, ITEM_GOLD_VALUE, ITEM_SLOTS } from '@pwd/shared/constants';
+import { RARITIES, RARITY_COLOR, RARITY_LABEL, CLASSES, ITEM_SLOTS } from '@pwd/shared/constants';
 import { itemName, itemIcon, itemStats, getHeroDef, CLASS_INFO, classesForWeapon, SLOT_LABEL, SLOT_ICON, canUseWeapon } from '@pwd/game-rules';
 import { usePlayer } from '../../state/PlayerContext.jsx';
 import { api } from '../../services/api.js';
-import { Button, Panel, Modal, RarityTag } from '../../components/ui.jsx';
+import { Button, Panel, Modal, RarityTag, Confirm } from '../../components/ui.jsx';
 import { statText } from '../heroes/GearPanel.jsx';
 
 /** Bag (UI v5.0 5): 100 slots, 6 tabs (all + 5 gear slots). Epic+ items are NFTs and can go to the Market. */
 export default function BagWindow({ open }) {
-  const { player, act } = usePlayer();
+  const { player, act, notify } = usePlayer();
+  const [selling, setSelling] = useState(null);
+  const sellForGold = async () => {
+    const it = selling;
+    setSelling(null);
+    const data = await act(() => api.sellItem(it.uid));
+    if (data) { notify(`Sold ${itemName(it)} for ${data.gold.toLocaleString()} Gold`, 'info'); setUid(null); }
+  };
   const [tab, setTab] = useState('all');
   const [rarity, setRarity] = useState('all');
   const [cls, setCls] = useState('all');
@@ -89,16 +96,24 @@ export default function BagWindow({ open }) {
                 ? <div className="text-xs text-slate-300">Usable by: {classesForWeapon(item.kind).map((c) => CLASS_INFO[c].label).join(', ')}</div>
                 : <div className="text-xs text-slate-300">Usable by any Class</div>}
               <div className="text-xs text-slate-400">Equipped by: {wearer ? getHeroDef(wearer.heroId).name : '—'}</div>
-              <div className="text-[11px] text-slate-500">Value when Bag is full: {ITEM_GOLD_VALUE[item.rarity]} Gold</div>
+              <div className="text-[11px] text-slate-500">Sell value: {item.sellGold.toLocaleString()} Gold (also what a drop is worth when the Bag is full)</div>
               <div className="flex gap-2 mt-auto">
                 <Button color="brick" size="sm" className="flex-1" onClick={() => open('blacksmith', { tab: 'item', uid: item.uid })}>Enhance →</Button>
                 <Button color="blue" size="sm" className="flex-1" onClick={() => open('heroes', { uid: wearer?.uid, gear: true, itemSlot: item.slot })}>Equip on Hero →</Button>
               </div>
-              {/* UI v5.1 5: always shown; enabled only on unequipped Epic+ items. */}
-              <span className="block" title={!item.nft ? 'Only Epic+ items can be sold' : wearer ? 'Unequip before selling' : 'List on the Item Market'}>
-                <Button color={item.nft && !wearer ? 'gold' : 'gray'} size="sm" className="w-full" disabled={!item.nft || Boolean(wearer)}
-                  onClick={() => open('market', { tab: 'items', uid: item.uid })}>Sell on Market →</Button>
-              </span>
+              {/* Dual Sell (UI v5.2 5): Gold for any unequipped item; Market for unequipped Epic+ only. */}
+              <div className="flex gap-2">
+                <span className="flex-1" title={item.sellBlock ?? `Sell for ${item.sellGold.toLocaleString()} Gold`}>
+                  <Button color={item.sellBlock ? 'gray' : 'gold'} size="sm" className="w-full" disabled={Boolean(item.sellBlock)} onClick={() => setSelling(item)}>
+                    Sell for Gold 🪙{item.sellGold.toLocaleString()}
+                  </Button>
+                </span>
+                <span className="flex-1" title={!item.nft ? 'Only Epic+ items can be sold on Market' : item.sellBlock ?? 'List on the Item Market'}>
+                  <Button color={item.nft && !item.sellBlock ? 'red' : 'gray'} size="sm" className="w-full" disabled={!item.nft || Boolean(item.sellBlock)}
+                    onClick={() => open('market', { tab: 'items', uid: item.uid })}>Sell on Market →</Button>
+                </span>
+              </div>
+              {item.sellBlock && <p className="text-[11px] text-orange-300">⚔ {item.sellBlock}</p>}
             </>
           ) : <p className="text-sm text-slate-500">Select an item</p>}
         </Panel>
@@ -110,6 +125,15 @@ export default function BagWindow({ open }) {
           <Button color="dark" onClick={() => setExpand(false)}>Close</Button>
         </div>
       </Modal>
+      <Confirm open={Boolean(selling)} title="Sell for Gold?" okLabel="Sell" okColor="gold" onOk={sellForGold} onCancel={() => setSelling(null)}>
+        {selling && (
+          <>
+            <p>Sell <span style={{ color: RARITY_COLOR[selling.rarity] }}>{itemName(selling)}{selling.plus ? ` +${selling.plus}` : ''}</span> for <span className="font-pixel text-amber-300">{selling.sellGold.toLocaleString()} Gold</span>?</p>
+            <p className="text-xs text-slate-400">This cannot be undone.</p>
+            {selling.nft && <p className="text-xs text-rose-400">⚠ This is a tradable NFT — selling for Gold burns it. It can no longer be sold on the Market.</p>}
+          </>
+        )}
+      </Confirm>
     </div>
   );
 }

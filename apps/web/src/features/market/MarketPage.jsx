@@ -17,9 +17,8 @@ export default function MarketWindow({ arg }) {
   const { player } = usePlayer();
   const [tab, setTab] = useState(TABS.some(([id]) => id === arg?.tab) ? arg.tab : 'topup');
   const [sub, setSub] = useState(arg?.uid ? 'sell' : 'buy');
-  const worn = new Set(player.heroes.flatMap((h) => Object.values(h.equip)).filter(Boolean));
-  const sellHeroes = player.heroes.filter((h) => h.nft && !h.locked);
-  const sellItems = player.items.filter((i) => i.nft && !worn.has(i.uid));
+  const sellHeroes = player.heroes.filter((h) => h.nft && !h.sellBlock); // not in the team, never the last hero
+  const sellItems = player.items.filter((i) => i.nft && !i.sellBlock);
 
   return (
     <div className="h-full flex flex-col">

@@ -1,10 +1,13 @@
 import { z } from 'zod';
-import { ITEM_SLOTS, MAP_COUNT } from '../constants/index.js';
+import { ITEM_SLOTS, MAP_COUNT, MAX_TEAM_SLOTS } from '../constants/index.js';
 
 const uid = z.string().min(1).max(64);
 
 export const guestLoginSchema = z.object({ name: z.string().trim().min(1).max(20).optional() });
-export const teamSchema = z.object({ heroUids: z.array(uid).max(12) });
+// v5.2: the team may be empty while the player rearranges it (the last squad keeps fighting meanwhile).
+export const teamSchema = z.object({ heroUids: z.array(uid).max(MAX_TEAM_SLOTS) });
+export const sellHeroSchema = z.object({ heroUid: uid });
+export const sellItemSchema = z.object({ itemUid: uid });
 export const summonSchema = z.object({ count: z.union([z.literal(1), z.literal(10)]) });
 export const enhanceHeroSchema = z.object({ targetUid: uid, fodderUid: uid });
 export const enhanceItemSchema = z.object({ itemUid: uid });

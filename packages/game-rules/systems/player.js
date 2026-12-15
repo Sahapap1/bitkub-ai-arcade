@@ -1,9 +1,10 @@
 import {
   STARTING_GOLD, SUMMON_COST, BAG_START_SLOTS, ITEM_GOLD_VALUE, RUN_RESTART_MS, HEARTBEAT_TIMEOUT_MS,
-  TEAM_SLOT_UNLOCKS, START_TEAM_SLOTS, MAP_COUNT, BOSS_STAGE, ITEM_SLOTS, isNftRarity, GAME_SPEED, RARITIES,
+  TEAM_SLOT_UNLOCKS, START_TEAM_SLOTS, MAX_TEAM_SLOTS, LEGACY_SLOT_REFUND, MAP_COUNT, BOSS_STAGE, ITEM_SLOTS, isNftRarity, GAME_SPEED,
+  RARITIES, heroSellGold, itemSellGold,
 } from '@pwd/shared/constants';
 import { randomId, hashSeed } from '@pwd/shared/utils';
-import { STARTER_HEROES, getHeroDef, CLASS_INFO } from '../data/heroes.js';
+import { STARTER_HEROES, HERO_CATALOG, getHeroDef, CLASS_INFO } from '../data/heroes.js';
 import { MAPS } from '../data/maps.js';
 import { emptyEquip } from '../data/items.js';
 import { heroStats, powerScore } from './stats.js';
@@ -17,8 +18,10 @@ import { fail } from './errors.js';
 
 export { GameError } from './errors.js';
 
-// v5.0 saves: 5 maps × 10 stages. Older saves (Endless Wave) are migrated in syncPlayer.
-export const SAVE_VERSION = 5;
+// v5.0 saves: 5 maps × 10 stages; v6 = GDD v5.2 (max 6 team slots). Older saves are migrated in syncPlayer.
+export const SAVE_VERSION = 6;
+// Oldest save shape `migrate` understands (v3 = GDD v3.0–v4.1). Anything older is rejected by the API.
+export const MIN_SAVE_VERSION = 3;
 
 export const newHero = (heroId, now) => ({
   uid: randomId('h'), heroId, level: 1, exp: 0, plus: 0,
@@ -53,9 +56,9 @@ export function createPlayer({ id, name, now }) {
 const itemsMap = (player) => new Map(player.items.map((i) => [i.uid, i]));
 
 /** Team snapshot for a new Run: stats are locked until the Run ends (GDD v5.0 4.1). */
-function snapshotTeam(player) {
+function snapshotTeam(player, uids = player.team) {
   const items = itemsMap(player);
-  return player.team.map((uid) => {
+  return uids.map((uid) => {
     const h = player.heroes.find((x) => x.uid === uid);
     if (!h) return null;
     const def = getHeroDef(h.heroId);
@@ -63,9 +66,14 @@ function snapshotTeam(player) {
   }).filter(Boolean);
 }
 
-function beginRun(player, { seed, runId, now }) {
-  if (!player.team.length) fail('EMPTY_TEAM', 'No team set up yet');
-  player.run = createRun({ id: runId, team: snapshotTeam(player), mapIndex: player.map.index, nightmare: player.map.nightmare, seed, now });
+/**
+ * Starts a Run with the current team. While the team is empty (the player is rearranging it in Heroes, GDD v5.2 4.4)
+ * the last squad (`fallback` uids) keeps fighting, so farming never stops.
+ */
+function beginRun(player, { seed, runId, now, fallback = [] }) {
+  const team = snapshotTeam(player, player.team.length ? player.team : fallback);
+  if (!team.length) fail('EMPTY_TEAM', 'No team set up yet');
+  player.run = createRun({ id: runId, team, mapIndex: player.map.index, nightmare: player.map.nightmare, seed, now });
   player.stats.runs += 1;
   return player.run;
 }
@@ -115,9 +123,31 @@ function endRun(player, reason, at) {
   player.run = null;
 }
 
-/** Saves from before v5.0: 2 item slots → 5, Endless Wave runs dropped, Best Wave forgotten. */
+/**
+ * Old saves. Before v5.0: 2 item slots → 5, Endless Wave runs dropped, Best Wave forgotten.
+ * Before v5.2: at most 6 team slots — slots 7–8 are refunded at their v5.0 price and heroes 7–8 leave the team.
+ */
 function migrate(player) {
   if (player.v >= SAVE_VERSION) return;
+  if ((player.v ?? 0) < 5) migrateV5(player);
+  if (player.teamSlots > MAX_TEAM_SLOTS) {
+    for (let s = MAX_TEAM_SLOTS + 1; s <= player.teamSlots; s += 1) player.gold += LEGACY_SLOT_REFUND[s] ?? 0;
+    player.teamSlots = MAX_TEAM_SLOTS;
+  }
+  if (player.team.length > MAX_TEAM_SLOTS) player.team = player.team.slice(0, MAX_TEAM_SLOTS);
+  if (player.run && player.run.team.length > MAX_TEAM_SLOTS) player.run = null; // a fresh Stage 1 with the 6
+  player.v = SAVE_VERSION;
+}
+
+// Heroes main removed from the catalog (v4.1 → v5.0): the old starter archer becomes the new starter mage.
+const RENAMED_HEROES = { village_archer: 'hedge_mage' };
+const KNOWN_HEROES = new Set(HERO_CATALOG.map((h) => h.id));
+
+function migrateV5(player) {
+  for (const h of player.heroes) h.heroId = RENAMED_HEROES[h.heroId] ?? h.heroId;
+  const gone = new Set(player.heroes.filter((h) => !KNOWN_HEROES.has(h.heroId)).map((h) => h.uid));
+  player.heroes = player.heroes.filter((h) => !gone.has(h.uid));
+  player.team = player.team.filter((uid) => !gone.has(uid) && player.heroes.some((h) => h.uid === uid));
   for (const it of player.items) if (it.slot === 'armor') { it.slot = 'shirt'; it.kind = 'shirt'; }
   for (const h of player.heroes) {
     const old = h.equip ?? {};
@@ -131,7 +161,6 @@ function migrate(player) {
   player.teamSlots ??= Math.max(START_TEAM_SLOTS, Math.min(player.team.length, 8));
   delete player.bestWave; delete player.lastDefeat; delete player.lastAway; delete player.auto; delete player.speed;
   player.run = null;
-  player.v = SAVE_VERSION;
 }
 
 /**
@@ -156,7 +185,7 @@ export function syncPlayer(player, now) {
     if (now < endAt) break;
     endRun(player, run.endReason, endAt);
     const at = endAt + RUN_RESTART_MS;
-    beginRun(player, { seed: hashSeed(run.seed, player.stats.runs), runId: randomId('r'), now: at });
+    beginRun(player, { seed: hashSeed(run.seed, player.stats.runs), runId: randomId('r'), now: at, fallback: run.team.map((m) => m.uid) });
     // The page was closed while this Run was ending: the next Run waits too.
     const closedAt = run.paused?.at ?? (lostAt !== null ? lostAt : null);
     if (closedAt !== null) pauseRun(player.run, Math.max(at, closedAt));
@@ -181,10 +210,12 @@ export function resumePlayerRun(player, now) {
 
 // ---------- Team ----------
 
-/** Team changes are allowed during a Run and take effect in the next Run (Stage 1 or a map switch, GDD 4.1). */
+/**
+ * Team changes are allowed during a Run and take effect in the next Run (Stage 1 or a map switch, GDD 4.1).
+ * The team may be empty for a while (v5.2 4.4): the Heroes window stays locked until 1 hero is back in.
+ */
 export function setTeam(player, heroUids) {
   const unique = [...new Set(heroUids)];
-  if (unique.length === 0) fail('EMPTY_TEAM', 'The team needs at least 1 hero');
   const slots = player.teamSlots;
   if (unique.length > slots) fail('TEAM_FULL', `The team holds at most ${slots} heroes`);
   unique.forEach((uid) => { if (!player.heroes.some((h) => h.uid === uid)) fail('HERO_NOT_FOUND', 'Hero not found', 404); });
@@ -194,11 +225,50 @@ export function setTeam(player, heroUids) {
 /** Buy the next team slot with Gold only (GDD v5.0 4.4, Blacksmith > Team Slots). */
 export function buyTeamSlot(player) {
   const next = nextTeamSlot(player.teamSlots);
-  if (!next) fail('TEAM_MAX', 'All 8 team slots are unlocked');
+  if (!next) fail('TEAM_MAX', `All ${MAX_TEAM_SLOTS} team slots are unlocked`);
   if (player.gold < next.cost) fail('NO_GOLD', 'Not enough Gold');
   player.gold -= next.cost;
   player.teamSlots = next.slots;
   return { slots: player.teamSlots };
+}
+
+// ---------- Sell for Gold (GDD v5.2 5.3 / 5.4) ----------
+
+/**
+ * Why a hero cannot be sold (for Gold or on the Market), or null: not in the team or the fighting squad,
+ * and never the last hero of the account.
+ */
+export function heroSellBlock(player, hero) {
+  if (player.team.includes(hero.uid) || inRun(player, hero.uid)) return 'Remove from active team before selling';
+  if (player.heroes.length <= 1) return 'Cannot sell your last remaining hero';
+  return null;
+}
+
+/** Why an item cannot be sold, or null: it must not be worn. */
+export function itemSellBlock(player, item) {
+  return player.heroes.some((h) => Object.values(h.equip).includes(item.uid)) ? 'Unequip item before selling' : null;
+}
+
+/** [Sell for Gold] a hero of any rarity: value by rarity +10% per enhance level. Its gear stays in the Bag. */
+export function sellHeroForGold(player, { heroUid }) {
+  const hero = player.heroes.find((h) => h.uid === heroUid) ?? fail('HERO_NOT_FOUND', 'Hero not found', 404);
+  const block = heroSellBlock(player, hero);
+  if (block) fail('CANNOT_SELL', block);
+  const gold = heroSellGold(getHeroDef(hero.heroId).rarity, hero.plus);
+  player.heroes = player.heroes.filter((h) => h.uid !== heroUid);
+  player.gold += gold;
+  return { gold };
+}
+
+/** [Sell for Gold] an unequipped item of any rarity. */
+export function sellItemForGold(player, { itemUid }) {
+  const item = player.items.find((i) => i.uid === itemUid) ?? fail('ITEM_NOT_FOUND', 'Item not found', 404);
+  const block = itemSellBlock(player, item);
+  if (block) fail('CANNOT_SELL', block);
+  const gold = itemSellGold(item.rarity, item.plus);
+  player.items = player.items.filter((i) => i.uid !== itemUid);
+  player.gold += gold;
+  return { gold };
 }
 
 export function markHeroesSeen(player) {
@@ -243,9 +313,11 @@ export const nightmareOpen = (player, mapIndex) => Boolean(player.cleared?.[MAPS
 export function startRun(player, { mapIndex, nightmare = false }, { now, seed, runId }) {
   if (mapIndex < 0 || mapIndex >= MAP_COUNT) fail('BAD_MAP', 'Map not found');
   if (nightmare && !nightmareOpen(player, mapIndex)) fail('NIGHTMARE_LOCKED', 'Clear Normal Stage 10 of this map first');
+  const fallback = (player.run?.team ?? []).map((m) => m.uid);
+  if (!player.team.length && !fallback.length) fail('EMPTY_TEAM', 'Assign at least 1 hero to your team first');
   if (player.run) endRun(player, 'switch', now);
   player.map = { index: mapIndex, nightmare: Boolean(nightmare) };
-  return beginRun(player, { seed, runId, now });
+  return beginRun(player, { seed, runId, now, fallback });
 }
 
 // ---------- Views ----------
@@ -298,6 +370,8 @@ export function playerView(player, now) {
       inRun: inRun(player, h.uid),
       pending: snap ? pendingDiff(stats, snap.stats) : null,
       duplicates: fodderFor(player, h).length,
+      sellGold: heroSellGold(getHeroDef(h.heroId).rarity, h.plus),
+      sellBlock: heroSellBlock(player, h),
       nft: isNftRarity(getHeroDef(h.heroId).rarity),
       expToNext: expToNext(h.level),
       levelCap: levelCap(h),
@@ -315,7 +389,7 @@ export function playerView(player, now) {
     cleared: player.cleared,
     nightmareOpen: MAPS.map((_, i) => nightmareOpen(player, i)),
     heroes,
-    items: player.items.map((i) => ({ ...i, nft: isNftRarity(i.rarity) })),
+    items: player.items.map((i) => ({ ...i, nft: isNftRarity(i.rarity), sellGold: itemSellGold(i.rarity, i.plus), sellBlock: itemSellBlock(player, i) })),
     bag: { used: player.items.length, max: player.bagSlots },
     team: player.team,
     teamPending: Boolean(player.run) && (runUids.length !== player.team.length || runUids.some((u, i) => player.team[i] !== u)),

@@ -1,7 +1,7 @@
-# Pixel Wave Dungeon — v5.1 (branch `version4`)
+# Pixel Wave Dungeon — v5.2 (branch `version4`)
 
-Idle Dungeon · 5 Maps × 10 Stages · NFT Hero Collector. Built from `GDD_Game_v5.1.md`, `UI_Design_v5.1.md` and
-`Art_Design_v1.2.md`. The v3.0–v4.1 notes below are kept for history; where v5.x changed a rule, the v5.x section wins.
+Idle Dungeon · 5 Maps × 10 Stages · NFT Hero Collector. Built from `GDD_Game_v5.2.md`, `UI_Design_v5.2.md` and
+`Art_Design_v1.3.md`. The v3.0–v4.1 notes below are kept for history; where v5.x changed a rule, the v5.x section wins.
 
 Monorepo (npm workspaces):
 
@@ -23,6 +23,24 @@ npm run balance     # how far sample teams reach
 ```
 
 Old saves (v1 or main-branch format) are rejected with 401; the client then returns to the title screen. Start a new guest.
+
+## What v5.2 changed (done)
+
+- **Team: 6 heroes max.** Slots 4–6 cost 720K / 1.5M / 2.7M Gold (4.92M in all). Old saves with 7–8 slots are capped at 6,
+  refunded the v5.0 price of slots 7–8 (2.2M + 3.2M) and heroes 7–8 leave the team. Hero cards are ~180 px wide.
+- **Drag out to remove:** drag a team hero out of the team bar (onto the roster or anywhere else in Heroes) or click ✕.
+  Drops in the gaps of the team bar do nothing. Full team + double-click → "Team is full — remove a hero first."
+- **Minimum 1 Hero Rule:** the team may be emptied while rearranging. With 0 heroes the Heroes window cannot be closed
+  (✕ / Esc / outside click), the other menus, Shop and Top Bar Gold are disabled, and a red warning sits above Team Setup.
+  Reopening the game with an empty team lands in Heroes. Meanwhile the **last squad keeps fighting** new Runs, so farming
+  never stops (`beginRun` falls back to the previous Run's heroes).
+- **Dual Sell** in Heroes and Bag: `[Sell for Gold]` (any rarity, after a confirm; Epic+ adds "this NFT is burned") and
+  `[Sell on Market]` (red for Epic+, gray otherwise). Value = base × (1 + 0.1 × enhance): heroes 200 / 500 / 1.5K / 5K /
+  20K / 50K, items 50 / 120 / 300 / 800 / 2K / 5K (`HERO_GOLD_VALUE`, `ITEM_GOLD_VALUE`). Blocked for heroes in the team or
+  the fighting squad, for the last hero of the account, and for worn items (`POST /player/sell-hero`, `/player/sell-item`).
+- **Old saves load again:** the API accepted only the current save version, so `migrate` never ran. It now takes v3–v6;
+  v3 heroes removed from the catalog (`village_archer` → `hedge_mage`, others dropped) are fixed on load.
+- Balance re-checked with 6-hero Nightmare teams: same results as before (no retune needed).
 
 ## What v5.1 changed (done)
 

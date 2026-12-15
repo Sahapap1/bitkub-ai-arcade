@@ -113,11 +113,24 @@ export default function GameScreen() {
   const idleTeam = useMemo(() => player.team.map((uid) => player.heroes.find((h) => h.uid === uid)?.heroId).filter(Boolean), [player.team, player.heroes]);
   const registry = useMemo(() => ({ run: player.run, idleTeam, serverNow, quality: player.settings.graphics }), [player.run, idleTeam, serverNow, player.settings.graphics]);
 
+  // Minimum 1 Hero Rule (GDD v5.2 4.4): with 0 heroes in the team, Heroes stays open and every other screen is locked.
+  const teamEmpty = player.team.length === 0;
+  const LOCK_MSG = 'Assign at least 1 hero to your team before leaving this screen.';
   const open = useCallback((id, arg = null) => {
+    if (!playerRef.current.team.length) {
+      if (id === 'heroes') setWin({ id, arg });
+      else notify(LOCK_MSG);
+      return;
+    }
     setWin((w) => (w?.id === id && !arg ? null : { id, arg }));
     if (id === 'dungeon') localStorage.setItem(SEEN_NM, String(nightmareCount(playerRef.current)));
-  }, []);
-  const close = useCallback(() => setWin(null), []);
+  }, [notify]);
+  const close = useCallback(() => {
+    if (!playerRef.current.team.length) { notify(LOCK_MSG); return; }
+    setWin(null);
+  }, [notify]);
+  // Reopening the game with an empty team (the tab was closed meanwhile) lands in Heroes.
+  useEffect(() => { if (teamEmpty && win?.id !== 'heroes') setWin({ id: 'heroes', arg: null }); }, [teamEmpty, win?.id]);
 
   const next = player.nextSlot;
   const badges = {
@@ -142,18 +155,13 @@ export default function GameScreen() {
     <div className="relative h-full w-full overflow-hidden bg-ink flex flex-col">
       <TopBar player={player} gold={gold} onProfile={() => setModal('profile')} onGold={() => open('market', { tab: 'topup' })} onSettings={() => setModal('settings')} />
       <div className="flex-1 min-h-0 flex">
-        <LeftPanel open={win?.id} badges={badges} onOpen={open} />
+        <LeftPanel open={win?.id} badges={badges} onOpen={open} locked={teamEmpty} />
 
         <div className="relative flex-1 min-w-0 flex flex-col justify-center gap-2 p-2">
           <div className="relative w-full battle-box bg-black" style={{ aspectRatio: '8 / 3', maxHeight: 'calc(100% - clamp(130px,18.5vh,200px) - 8px)' }}>
             <PhaserView scene={WaveRunScene} mode="fit" registry={registry} onReady={onReady} className="absolute inset-0" />
             <EpicToast toasts={toasts} />
             {!win && <FarmSummary summary={summary} />}
-            {!player.team.length && (
-              <div className="absolute inset-0 z-[15] flex items-center justify-center">
-                <Button color="orange" size="lg" onClick={() => open('heroes')}>Set up a team to start farming</Button>
-              </div>
-            )}
           </div>
           <HeroCards hud={liveHud} player={player} onCard={(uid) => open('heroes', { uid })} onLocked={() => open('blacksmith', { tab: 'slots' })} />
 
@@ -169,7 +177,7 @@ export default function GameScreen() {
         <div className="w-[clamp(170px,15.6vw,300px)] shrink-0 flex flex-col gap-2 p-2 bg-[#120f22] border-l-2 border-black">
           <StagePanel hud={liveHud} player={player} />
           <div className="flex-1" />
-          <ShopButton active={win?.id === 'shop'} onClick={() => open('shop')} />
+          <ShopButton active={win?.id === 'shop'} onClick={() => open('shop')} disabled={teamEmpty} />
         </div>
       </div>
 
@@ -189,7 +197,7 @@ function ProfileModal({ open, onClose, player }) {
         <div className="flex justify-between"><span className="text-slate-400">Nightmare unlocked</span><span className="font-pixel text-rose-300">{nightmareCount(player)} / {MAPS.length}</span></div>
         <div className="flex justify-between"><span className="text-slate-400">Collection</span><span className="font-pixel">{owned} / {HERO_CATALOG.length}</span></div>
         <div className="flex justify-between"><span className="text-slate-400">Heroes owned</span><span className="font-pixel">{player.heroes.length}</span></div>
-        <div className="flex justify-between"><span className="text-slate-400">Team slots</span><span className="font-pixel">{player.teamSlots} / 8</span></div>
+        <div className="flex justify-between"><span className="text-slate-400">Team slots</span><span className="font-pixel">{player.teamSlots} / 6</span></div>
         <Button color="gold" disabled title="Phase 3">Connect Wallet (Phase 3)</Button>
         <Button color="dark" onClick={onClose}>Close</Button>
       </div>

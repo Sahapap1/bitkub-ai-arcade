@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { RARITIES, RARITY_COLOR, RARITY_LABEL, CLASSES, ITEM_SLOTS } from '@pwd/shared/constants';
+import { RARITIES, RARITY_COLOR, RARITY_LABEL, CLASSES, ITEM_SLOTS, MAX_TEAM_SLOTS } from '@pwd/shared/constants';
 import { HERO_CATALOG, CLASS_INFO, getHeroDef, itemName, itemIcon, itemStats, heroStats, SLOT_LABEL, SLOT_ICON } from '@pwd/game-rules';
 import { usePlayer } from '../../state/PlayerContext.jsx';
 import { api } from '../../services/api.js';
-import { Button, Panel, HeroPortrait, RarityTag, Bar, PixelIcon } from '../../components/ui.jsx';
+import { Button, Panel, HeroPortrait, RarityTag, Bar, PixelIcon, Confirm } from '../../components/ui.jsx';
 import { heroImage } from '../../game/sprites/pixelArt.js';
 import GearPanel, { statText } from './GearPanel.jsx';
 
@@ -101,7 +101,7 @@ export default function HeroesWindow({ arg, open }) {
   // UI v5.1 4: double-click a hero → first open slot; a full team says to remove someone with ✕ first.
   const addToTeam = (h) => {
     if (h.inTeam) return notify(`${getHeroDef(h.heroId).name} is already in the team`, 'info');
-    if (player.team.length >= player.teamSlots) return notify('Team is full — click ✕ on a slot to remove a hero first.');
+    if (player.team.length >= player.teamSlots) return notify('Team is full — remove a hero first.');
     return setTeam([...player.team, h.uid]);
   };
   // Drag-and-drop onto slot i: an empty slot takes the hero at the end of the team; an occupied slot swaps
@@ -123,15 +123,40 @@ export default function HeroesWindow({ arg, open }) {
     }
     if (team.join() !== player.team.join()) setTeam(team);
   };
-  const dragHero = (uid) => (e) => { e.dataTransfer.setData('text/hero-uid', uid); e.dataTransfer.effectAllowed = 'move'; };
+  const dragHero = (uid, fromTeam = false) => (e) => {
+    e.dataTransfer.setData('text/hero-uid', uid);
+    if (fromTeam) e.dataTransfer.setData('text/team-uid', uid);
+    e.dataTransfer.effectAllowed = 'move';
+  };
+  // v5.2: dragging a team hero out of the team bar (onto the roster or anywhere else in this window) removes it.
+  const dragOut = {
+    onDragOver: (e) => { if (e.dataTransfer.types.includes('text/team-uid')) e.preventDefault(); },
+    onDrop: (e) => {
+      const uid = e.dataTransfer.getData('text/team-uid');
+      if (!uid) return;
+      e.preventDefault();
+      setTeam(player.team.filter((u) => u !== uid));
+    },
+  };
+  // [Sell for Gold] (GDD v5.2): quick confirm; Epic+ adds a warning that the NFT is burned.
+  const [selling, setSelling] = useState(null);
+  const sellForGold = async () => {
+    const h = selling;
+    setSelling(null);
+    const data = await act(() => api.sellHero(h.uid));
+    if (data) {
+      notify(`Sold ${getHeroDef(h.heroId).name} for ${data.gold.toLocaleString()} Gold`, 'info');
+      setSelUid(player.team[0] ?? player.heroes.find((x) => x.uid !== h.uid)?.uid);
+    }
+  };
   const dropZone = (i) => ({
     onDragOver: (e) => { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; if (dropAt !== i) setDropAt(i); },
     onDragLeave: () => setDropAt((d) => (d === i ? null : d)),
-    onDrop: (e) => { e.preventDefault(); dropOnSlot(i, e.dataTransfer.getData('text/hero-uid')); },
+    onDrop: (e) => { e.preventDefault(); e.stopPropagation(); dropOnSlot(i, e.dataTransfer.getData('text/hero-uid')); },
   });
 
   return (
-    <div className="h-full flex flex-col">
+    <div className="h-full flex flex-col" {...dragOut}>
       <div className="flex items-center gap-2 px-3 pt-2">
         <span className="font-pixel text-xs text-slate-300">HEROES ({player.heroes.length})</span>
         <div className="flex">
@@ -207,14 +232,20 @@ export default function HeroesWindow({ arg, open }) {
                   <Button color="blue" className="flex-1" onClick={() => setGear({ slot: 'weapon' })}>Change Gear</Button>
                   <Button color="green" className="flex-1" onClick={() => act(() => api.autoEquip([sel.uid]))}>Auto-Equip</Button>
                 </div>
-                {/* Full-width Sell (UI v5.1 4): red for Epic+ outside the team, gray otherwise. A disabled button gets no
-                    hover events, so the tooltip sits on a wrapper. */}
-                <span className="block" title={!sel.nft ? 'Only Epic+ heroes can be sold' : sel.locked ? 'Remove from active team before selling' : 'List on the Hero Market'}>
-                  <Button color={sel.nft && !sel.locked ? 'red' : 'gray'} className="w-full" disabled={sel.locked || !sel.nft}
-                    onClick={() => open('market', { tab: 'heroes', uid: sel.uid })}>Sell</Button>
-                </span>
-                {!sel.nft && <p className="text-[11px] text-slate-400">Only Epic+ heroes can be sold</p>}
-                {sel.nft && sel.locked && <p className="text-[11px] text-orange-300">⚔ Remove from active team before selling</p>}
+                {/* Dual Sell (UI v5.2 4). A disabled button gets no hover events, so each tooltip sits on a wrapper. */}
+                <div className="flex gap-2">
+                  <span className="flex-1" title={sel.sellBlock ?? `Sell for ${sel.sellGold.toLocaleString()} Gold`}>
+                    <Button color={sel.sellBlock ? 'gray' : 'gold'} className="w-full" disabled={Boolean(sel.sellBlock)} onClick={() => setSelling(sel)}>
+                      Sell for Gold <span className="font-pixel text-[10px]">🪙{sel.sellGold.toLocaleString()}</span>
+                    </Button>
+                  </span>
+                  <span className="flex-1" title={!sel.nft ? 'Only Epic+ heroes can be sold on Market' : sel.sellBlock ?? 'List on the Hero Market'}>
+                    <Button color={sel.nft && !sel.sellBlock ? 'red' : 'gray'} className="w-full" disabled={!sel.nft || Boolean(sel.sellBlock)}
+                      onClick={() => open('market', { tab: 'heroes', uid: sel.uid })}>Sell on Market</Button>
+                  </span>
+                </div>
+                {sel.sellBlock && <p className="text-[11px] text-orange-300">⚔ {sel.sellBlock}</p>}
+                {!sel.sellBlock && !sel.nft && <p className="text-[11px] text-slate-400">Only Epic+ heroes can be sold on Market</p>}
                 {!sel.inTeam && <p className="text-[11px] text-sky-300">Double-click or drag this hero into a team slot below</p>}
               </HeroDetail>
             )}
@@ -223,15 +254,22 @@ export default function HeroesWindow({ arg, open }) {
         )
       )}
 
-      {/* Team bar (UI v5.1 4): drop targets for drag-and-drop, ✕ removes in one click, locked slots open the Blacksmith. */}
-      <div className="bg-black/60 border-t-3 border-line px-3 py-2">
+      {/* Team bar (UI v5.2 4): drag in / out, ✕ removes in one click, locked slots open the Blacksmith. Drops in the
+          gaps of the bar do nothing (only a drop outside the bar removes a hero). */}
+      {!player.team.length && (
+        <div className="mx-3 mb-1 px-3 py-1.5 bg-rose-950/80 border-2 border-rose-500 font-pixel text-xs text-rose-200 animate-pulse">
+          ⚠ Assign at least 1 hero to your team before leaving this screen.
+        </div>
+      )}
+      <div className="bg-black/60 border-t-3 border-line px-3 py-2"
+        onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); e.stopPropagation(); }}>
         <div className="flex items-center mb-1.5">
           <span className="font-pixel text-xs text-slate-300">Team Setup ({player.team.length}/{player.teamSlots})</span>
-          <span className="ml-3 text-[11px] text-slate-400">Double-click or Drag to Assign</span>
+          <span className="ml-3 text-[11px] text-slate-400">Drag In/Out or Double-Click</span>
           <span className={`ml-auto text-[11px] ${player.teamPending ? 'text-amber-300' : 'text-slate-400'}`}>ⓘ Next Run (Stage 1 loop or map switch){player.teamPending && ' · changes pending ⏳'}</span>
         </div>
         <div className="flex gap-1.5 overflow-x-auto scroll-thin">
-          {Array.from({ length: 8 }, (_, i) => {
+          {Array.from({ length: MAX_TEAM_SLOTS }, (_, i) => {
             const uid = player.team[i];
             const h = uid && player.heroes.find((x) => x.uid === uid);
             const runUid = player.run?.team?.[i]?.uid;
@@ -239,14 +277,14 @@ export default function HeroesWindow({ arg, open }) {
             if (h) {
               const def = getHeroDef(h.heroId);
               return (
-                <div key={i} {...dropZone(i)} draggable onDragStart={dragHero(h.uid)}
+                <div key={i} {...dropZone(i)} draggable onDragStart={dragHero(h.uid, true)}
                   className={`group relative w-[110px] h-[130px] shrink-0 px-panel p-1 flex flex-col items-center text-center cursor-grab hover:brightness-110 ${selUid === h.uid ? 'outline-2 outline-white' : ''} ${dropAt === i ? 'outline-2 outline-amber-300 brightness-125' : ''}`}
                   style={{ borderColor: RARITY_COLOR[def.rarity] }} onClick={() => setSelUid(h.uid)}>
                   <img src={heroImage(h.heroId)} alt="" draggable={false} className="pixelated w-14 h-14 bg-black/40 mt-1" />
                   <span className="font-pixel text-[10px] text-white truncate w-full mt-1">{def.name}{h.plus > 0 && <span className="text-amber-300"> +{h.plus}</span>}</span>
                   <span className="text-[10px] text-slate-300">Lv{h.level} <span style={{ color: RARITY_COLOR[def.rarity] }}>{RARITY_LABEL[def.rarity]}</span></span>
                   {changed && <span className="absolute top-0.5 left-1 text-xs" title="Takes effect next Run">⏳</span>}
-                  <button type="button" title="Remove from team" disabled={player.team.length === 1}
+                  <button type="button" title="Remove from team"
                     onClick={(e) => { e.stopPropagation(); setTeam(player.team.filter((u) => u !== h.uid)); }}
                     className="absolute -top-1 -right-1 w-5 h-5 bg-black border-2 border-slate-500 text-[10px] font-pixel text-slate-200 hover:bg-rose-600 hover:border-rose-300 hover:text-white disabled:opacity-30">✕</button>
                 </div>
@@ -270,6 +308,15 @@ export default function HeroesWindow({ arg, open }) {
           })}
         </div>
       </div>
+      <Confirm open={Boolean(selling)} title="Sell for Gold?" okLabel="Sell" okColor="gold" onOk={sellForGold} onCancel={() => setSelling(null)}>
+        {selling && (
+          <>
+            <p>Sell <span style={{ color: RARITY_COLOR[getHeroDef(selling.heroId).rarity] }}>{getHeroDef(selling.heroId).name}{selling.plus ? ` +${selling.plus}` : ''}</span> for <span className="font-pixel text-amber-300">{selling.sellGold.toLocaleString()} Gold</span>?</p>
+            <p className="text-xs text-slate-400">Its gear goes back to the Bag. This cannot be undone.</p>
+            {selling.nft && <p className="text-xs text-rose-400">⚠ This is a tradable NFT — selling for Gold burns it. It can no longer be sold on the Market.</p>}
+          </>
+        )}
+      </Confirm>
     </div>
   );
 }

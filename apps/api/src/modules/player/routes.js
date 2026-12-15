@@ -1,7 +1,7 @@
 import { Router } from 'express';
-import { teamSchema, settingsSchema } from '@pwd/shared/validation';
+import { teamSchema, settingsSchema, sellHeroSchema, sellItemSchema } from '@pwd/shared/validation';
 import {
-  playerView, setTeam, markHeroesSeen, markItemsSeen, syncPlayer,
+  playerView, setTeam, markHeroesSeen, markItemsSeen, syncPlayer, sellHeroForGold, sellItemForGold,
 } from '@pwd/game-rules';
 import { withPlayer } from '../../store/index.js';
 import { asyncHandler, requireAuth, validate } from '../../middleware/index.js';
@@ -22,6 +22,9 @@ const reply = (res, fn) => withPlayer(res.req.playerId, (player) => {
 
 router.get('/', asyncHandler((req, res) => reply(res, () => {})));
 router.put('/team', validate(teamSchema), asyncHandler((req, res) => reply(res, (p) => { setTeam(p, req.body.heroUids); })));
+// [Sell for Gold] (GDD v5.2): any rarity, not in the team / not worn, never the last hero.
+router.post('/sell-hero', validate(sellHeroSchema), asyncHandler((req, res) => reply(res, (p) => sellHeroForGold(p, req.body))));
+router.post('/sell-item', validate(sellItemSchema), asyncHandler((req, res) => reply(res, (p) => sellItemForGold(p, req.body))));
 router.post('/seen', asyncHandler((req, res) => reply(res, (p) => { markHeroesSeen(p); })));
 router.post('/items-seen', asyncHandler((req, res) => reply(res, (p) => { markItemsSeen(p); })));
 router.put('/settings', validate(settingsSchema), asyncHandler((req, res) => reply(res, (p) => { Object.assign(p.settings, req.body); })));

@@ -159,7 +159,7 @@ function TeamSlots({ player, act, open, setOutcome }) {
   return (
     <div className="h-full flex flex-col items-center gap-4 p-2 overflow-auto scroll-thin">
       <div className="flex gap-6 text-sm">
-        <span>Team slots: <span className="font-pixel text-amber-300">{player.teamSlots} / 8</span></span>
+        <span>Team slots: <span className="font-pixel text-amber-300">{player.teamSlots} / 6</span></span>
       </div>
       <div className="flex gap-2">
         {player.slotUnlocks.map((u) => {
@@ -181,7 +181,7 @@ function TeamSlots({ player, act, open, setOutcome }) {
           {!goldOk && <Button size="sm" color="gold" onClick={() => open('market', { tab: 'topup' })}>Not enough Gold — Top Up Gold</Button>}
           <p className="text-[11px] text-slate-400">Gold only · The slot opens at once · New heroes join on the next Stage 1</p>
         </Panel>
-      ) : <p className="text-emerald-300 font-pixel">All 8 team slots unlocked</p>}
+      ) : <p className="text-emerald-300 font-pixel">All 6 team slots unlocked</p>}
       <Confirm open={confirm} title={`Unlock team slot ${next?.slots}?`} okLabel="Pay & Unlock" okColor="brick" onOk={buy} onCancel={() => setConfirm(false)}>
         <p>Pay <span className="font-pixel text-amber-300">{next?.cost.toLocaleString()} Gold</span> to unlock team slot {next?.slots}</p>
         <p className="text-xs text-slate-400">Gold after paying: {(player.gold - (next?.cost ?? 0)).toLocaleString()}</p>

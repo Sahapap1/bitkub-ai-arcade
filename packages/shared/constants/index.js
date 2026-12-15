@@ -58,13 +58,14 @@ export const REGEN = Object.freeze({ stage: 0.05, miniBoss: 0.15 });
 export const RESURRECTION = Object.freeze({ legendary: { charges: 1, hp: 0.25 }, mythic: { charges: 2, hp: 0.4 } });
 export const RESURRECT_CAST_TICKS = 15; // 1.5 s at x1
 
-// Team slots 3 → 8 (GDD v5.0 4.4): Gold only, bought in order at the Blacksmith ⚙️.
+// Team slots 3 → 6 max (GDD v5.2 4.4): Gold only, bought in order at the Blacksmith ⚙️ (4.92M in all).
 export const TEAM_SLOT_UNLOCKS = Object.freeze([
-  { slots: 3, cost: 0 }, { slots: 4, cost: 500_000 }, { slots: 5, cost: 900_000 },
-  { slots: 6, cost: 1_400_000 }, { slots: 7, cost: 2_200_000 }, { slots: 8, cost: 3_200_000 },
+  { slots: 3, cost: 0 }, { slots: 4, cost: 720_000 }, { slots: 5, cost: 1_500_000 }, { slots: 6, cost: 2_700_000 },
 ]);
 export const START_TEAM_SLOTS = 3;
-export const MAX_TEAM_SLOTS = 8;
+export const MAX_TEAM_SLOTS = 6;
+// v5.0 prices of slots 7 and 8, refunded when an old save is capped at 6 slots (v5.2).
+export const LEGACY_SLOT_REFUND = Object.freeze({ 7: 2_200_000, 8: 3_200_000 });
 
 // Run timing: the simulation runs in ticks. At speed x1 one tick = 100 ms.
 export const TICK_MS = 100;
@@ -93,6 +94,11 @@ export const CRIT_RES_CAP = 100;
 export const BAG_START_SLOTS = 100;
 // ❓ GDD 4.11: Bag full → proposed: new items turn into Gold automatically.
 export const ITEM_GOLD_VALUE = Object.freeze({ common: 50, uncommon: 120, rare: 300, epic: 800, legendary: 2000, mythic: 5000 });
+// [Sell for Gold] (GDD v5.2 5.4): base value by rarity, +10% per enhance level ⚙️ (+10 = ×2).
+export const HERO_GOLD_VALUE = Object.freeze({ common: 200, uncommon: 500, rare: 1500, epic: 5000, legendary: 20000, mythic: 50000 });
+export const SELL_PLUS_BONUS = 0.1;
+export const heroSellGold = (rarity, plus = 0) => Math.round(HERO_GOLD_VALUE[rarity] * (1 + SELL_PLUS_BONUS * plus));
+export const itemSellGold = (rarity, plus = 0) => Math.round(ITEM_GOLD_VALUE[rarity] * (1 + SELL_PLUS_BONUS * plus));
 
 // Economy: Gold only. Farming by map (GDD v5.0 3.1) ⚙️.
 export const STARTING_GOLD = 10000;

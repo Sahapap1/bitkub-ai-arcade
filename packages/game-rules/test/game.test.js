@@ -10,6 +10,7 @@ import {
   summon, enhanceHero, enhanceItem, equipItem, autoEquip, setTeam, playerView, newHero, rollSummon,
   nextTeamSlot, buyTeamSlot, stageRewards, applyRegen, GameError, heroStats, syncPlayer, itemStats,
   pausePlayerRun, resumePlayerRun, resurrectionCharges, RANGE, nightmareOpen, advanceRun, createRun, MAPS,
+  sellHeroForGold, sellItemForGold,
 } from '../index.js';
 
 const T0 = 1_700_000_000_000;
@@ -141,16 +142,71 @@ test('time ↔ tick at the locked 1.5x', () => {
   assert.equal(timeAtTick(p.run, 30), T0 + 20 * TICK_MS);
 });
 
-test('team slots 3 → 8 cost Gold only (v5.0 prices)', () => {
+test('team slots 3 → 6 max, Gold only (v5.2 prices)', () => {
   const p = fresh();
-  assert.deepEqual(nextTeamSlot(3), { slots: 4, cost: 500_000 });
-  assert.equal(nextTeamSlot(8), null);
+  assert.deepEqual(nextTeamSlot(3), { slots: 4, cost: 720_000 });
+  assert.equal(nextTeamSlot(6), null);
   assert.throws(() => buyTeamSlot(p), /Not enough Gold/);
   p.gold = 10_000_000;
   buyTeamSlot(p);
   buyTeamSlot(p);
-  assert.equal(p.teamSlots, 5);
-  assert.equal(p.gold, 10_000_000 - 500_000 - 900_000);
+  buyTeamSlot(p);
+  assert.equal(p.teamSlots, 6);
+  assert.equal(p.gold, 10_000_000 - 4_920_000);
+  assert.throws(() => buyTeamSlot(p), /All 6 team slots/);
+});
+
+test('Sell for Gold: any rarity, +10% per enhance, not in the team, never the last hero; items not worn', () => {
+  const p = fresh();
+  const rare = newHero('ember_knight', T0);
+  rare.plus = 5;
+  p.heroes.push(rare);
+  const gold = p.gold;
+  assert.deepEqual(sellHeroForGold(p, { heroUid: rare.uid }), { gold: 2250 }); // Rare 1,500 × 1.5 (+5)
+  assert.equal(p.gold, gold + 2250);
+  assert.throws(() => sellHeroForGold(p, { heroUid: p.team[0] }), /Remove from active team/);
+  // Down to one hero: it cannot be sold even outside the team.
+  const solo = createPlayer({ id: 'p2', name: 'Solo', now: T0 });
+  solo.heroes = solo.heroes.slice(0, 1);
+  solo.team = [];
+  assert.throws(() => sellHeroForGold(solo, { heroUid: solo.heroes[0].uid }), /last remaining hero/);
+  p.items.push({ uid: 'w1', slot: 'weapon', kind: 'sword', rarity: 'rare', plus: 2 }, { uid: 'w2', slot: 'weapon', kind: 'sword', rarity: 'common', plus: 0 });
+  p.heroes[0].equip.weapon = 'w2';
+  assert.equal(sellItemForGold(p, { itemUid: 'w1' }).gold, 360);
+  assert.throws(() => sellItemForGold(p, { itemUid: 'w2' }), /Unequip/);
+  const view = playerView(p, T0);
+  assert.equal(view.heroes[0].sellBlock, 'Remove from active team before selling');
+  assert.equal(view.items[0].sellBlock, 'Unequip item before selling');
+});
+
+test('empty team: allowed while rearranging; the last squad keeps fighting new Runs', () => {
+  const p = fresh();
+  strong(p);
+  startRun(p, { mapIndex: 2 }, { now: T0, seed: 3, runId: 'r1' });
+  const squad = p.run.team.map((m) => m.uid);
+  setTeam(p, []);
+  assert.deepEqual(p.team, []);
+  let t = T0;
+  while (p.run.id === 'r1' && t < T0 + HOUR) { t += 4_000; syncPlayer(p, t); }
+  assert.notEqual(p.run.id, 'r1', 'a new Run started');
+  assert.deepEqual(p.run.team.map((m) => m.uid), squad, 'with the last squad');
+  setTeam(p, [squad[0]]);
+  startRun(p, { mapIndex: 0 }, { now: t + 1000, seed: 4, runId: 'r2' });
+  assert.deepEqual(p.run.team.map((m) => m.uid), [squad[0]]);
+});
+
+test('old saves with 7–8 team slots are capped at 6 and refunded', () => {
+  const p = fresh();
+  p.v = 5;
+  p.teamSlots = 8;
+  for (let i = 0; i < 5; i += 1) p.heroes.push(newHero('ember_knight', T0));
+  p.team = p.heroes.map((h) => h.uid);
+  const gold = p.gold;
+  syncPlayer(p, T0);
+  assert.equal(p.teamSlots, 6);
+  assert.equal(p.team.length, 6);
+  assert.equal(p.gold, gold + 2_200_000 + 3_200_000);
+  assert.equal(p.run.team.length, 6);
 });
 
 test('gacha: Gold only, pity guarantees Epic+, 10-pull guarantees Rare+; v5.0 rates', () => {
@@ -246,6 +302,7 @@ test('Bag: 100 slots; when full, new items turn into Gold', () => {
 test('old saves (2 item slots, Endless Wave) are migrated', () => {
   const p = fresh();
   p.v = 3;
+  p.teamSlots = 3;
   p.bestWave = 120;
   p.items.push({ uid: 'a', slot: 'armor', kind: 'armor', rarity: 'rare', plus: 2 });
   p.heroes[0].equip = { weapon: null, armor: 'a' };

@@ -99,11 +99,11 @@ export function FarmSummary({ summary }) {
 }
 
 /** SHOP: big button bottom right (UI 2.5). */
-export function ShopButton({ onClick, active }) {
+export function ShopButton({ onClick, active, disabled }) {
   const shop = MENUS.find((m) => m.id === 'shop');
   return (
-    <button type="button" onClick={onClick}
-      className={`hov btn-3d shop-sparkle relative w-full h-[clamp(120px,18.5vh,200px)] flex flex-col items-center justify-center gap-1 text-white ${active ? 'outline-2 outline-amber-300' : ''}`}
+    <button type="button" onClick={onClick} disabled={disabled} title={disabled ? 'Assign at least 1 hero to your team first' : undefined}
+      className={`hov btn-3d shop-sparkle relative w-full h-[clamp(120px,18.5vh,200px)] flex flex-col items-center justify-center gap-1 text-white disabled:opacity-50 disabled:grayscale disabled:cursor-not-allowed ${active ? 'outline-2 outline-amber-300' : ''}`}
       style={{ background: shop.bg }}>
       <span className="text-[clamp(26px,2.4vw,44px)]">🃏</span>
       <span className="font-pixel text-[clamp(16px,1.5vw,26px)] drop-shadow-[2px_2px_0_#000]">✨ SHOP</span>
@@ -112,14 +112,15 @@ export function ShopButton({ onClick, active }) {
   );
 }
 
-/** Left panel (UI v5.0 2.3): 5 big menu buttons, no buff panel. */
-export function LeftPanel({ open, badges, onOpen }) {
+/** Left panel (UI v5.0 2.3): 5 big menu buttons, no buff panel. `locked` (empty team, v5.2) disables all but Heroes. */
+export function LeftPanel({ open, badges, onOpen, locked }) {
   return (
     <div className="w-[clamp(170px,15.6vw,300px)] shrink-0 flex flex-col gap-2.5 p-2 bg-[#120f22] border-r-2 border-black">
       {MENUS.filter((m) => m.id !== 'shop').map((m) => (
         <button
-          key={m.id} type="button" onClick={() => onOpen(m.id)}
-          className={`hov btn-3d relative h-[clamp(64px,10vh,110px)] px-3 flex items-center gap-3 text-white ${open === m.id ? 'is-open' : ''}`}
+          key={m.id} type="button" onClick={() => onOpen(m.id)} disabled={locked && m.id !== 'heroes'}
+          title={locked && m.id !== 'heroes' ? 'Assign at least 1 hero to your team first' : undefined}
+          className={`hov btn-3d relative h-[clamp(64px,10vh,110px)] px-3 flex items-center gap-3 text-white disabled:opacity-50 disabled:grayscale disabled:cursor-not-allowed ${open === m.id ? 'is-open' : ''}`}
           style={{ background: m.bg }}
         >
           <PixelIcon name={m.icon} size={32} />
@@ -131,7 +132,7 @@ export function LeftPanel({ open, badges, onOpen }) {
   );
 }
 
-/** Hero card ~150×200 (UI 2.4): portrait, name +N, Lv, rarity frame, HP, skill, stats, gear. */
+/** Hero card ~180×200 (UI v5.2 2.4, max 6): portrait, name +N, Lv, rarity frame, HP, skill, stats, gear. */
 function HeroCard({ card, hero, items, onClick }) {
   const def = getHeroDef(card.heroId);
   const dead = card.hp <= 0;
@@ -149,7 +150,7 @@ function HeroCard({ card, hero, items, onClick }) {
   const statCls = () => 'text-slate-200';
   return (
     <button type="button" onClick={onClick} title={tip}
-      className={`hov relative w-[clamp(118px,8vw,152px)] shrink-0 h-full min-h-0 px-panel p-1.5 flex flex-col gap-0.5 text-left text-[10px] leading-tight hover:brightness-110 ${dead ? 'grayscale opacity-60' : ''}`}
+      className={`hov relative w-[clamp(140px,9.4vw,180px)] shrink-0 h-full min-h-0 px-panel p-1.5 flex flex-col gap-0.5 text-left text-[10px] leading-tight hover:brightness-110 ${dead ? 'grayscale opacity-60' : ''}`}
       style={{ borderColor: RARITY_COLOR[def.rarity] }}>
       <div className="flex gap-1.5 items-start">
         <img src={heroImage(card.heroId)} alt="" className="pixelated w-9 h-9 bg-black/40 shrink-0 border border-black" />
