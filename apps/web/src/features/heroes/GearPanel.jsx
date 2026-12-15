@@ -3,6 +3,7 @@ import { RARITIES, RARITY_COLOR, RARITY_LABEL, ITEM_SLOTS } from '@pwd/shared/co
 import { getHeroDef, itemName, itemIcon, itemStats, canUseWeapon, WEAPON_KINDS, heroStats, SLOT_LABEL, SLOT_ICON } from '@pwd/game-rules';
 import { api } from '../../services/api.js';
 import { Button, Panel, Confirm, UiIcon } from '../../components/ui.jsx';
+import ItemIcon from '../../components/ItemIcon.jsx';
 import { heroImage } from '../../game/sprites/pixelArt.js';
 
 const STAT_NAME = { hp: 'HP', atk: 'ATK', def: 'DEF', spd: 'SPD', crit: 'CRIT', critRes: 'CRIT RES', eva: 'EVA' };
@@ -50,7 +51,7 @@ export default function GearPanel({ player, act, hero, initialSlot, onBack }) {
             <div key={s} className={`flex items-center gap-1 p-2 bg-black/40 border-2 ${slot === s ? 'border-amber-300' : 'border-line'}`}>
               <button type="button" onClick={() => setSlot(s)} className="flex-1 text-left">
                 <div className="font-pixel text-[10px] text-slate-400"><UiIcon name={`slot_${s}`} size="1.4em" /> {SLOT_LABEL[s]}</div>
-                {it ? <div className="text-xs" style={{ color: RARITY_COLOR[it.rarity] }}>{itemIcon(it)} {itemName(it)} {it.plus > 0 && `+${it.plus}`}</div> : <div className="text-xs text-slate-600">— Empty —</div>}
+                {it ? <div className="text-xs" style={{ color: RARITY_COLOR[it.rarity] }}><ItemIcon item={it} size="2em" /> {itemName(it)} {it.plus > 0 && `+${it.plus}`}</div> : <div className="text-xs text-slate-600">— Empty —</div>}
               </button>
               {it && <Button size="sm" color="dark" title="Unequip to Bag" onClick={() => act(() => api.equip(hero.uid, s, null))}>✕</Button>}
             </div>
@@ -96,7 +97,7 @@ export default function GearPanel({ player, act, hero, initialSlot, onBack }) {
               <button key={it.uid} type="button" disabled={!usable || mine} onClick={() => equip(it)}
                 title={diff || 'No change'}
                 className={`text-left text-xs p-1.5 bg-black/40 border-2 hover:border-white disabled:hover:border-transparent ${!usable ? 'grayscale opacity-50' : ''} ${mine ? 'border-amber-300' : 'border-transparent'}`} style={{ color: RARITY_COLOR[it.rarity] }}>
-                {itemIcon(it)} {itemName(it)} {it.plus > 0 && <span className="text-amber-300">+{it.plus}</span>} {!usable && '🚫'}
+                <ItemIcon item={it} size="2em" /> {itemName(it)} {it.plus > 0 && <span className="text-amber-300">+{it.plus}</span>} {!usable && '🚫'}
                 <span className="block text-[10px] text-slate-400">{statText(itemStats(it))}</span>
                 {usable && !mine && <span className={`block text-[10px] ${delta >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>{delta >= 0 ? '▲ Better' : '▼ Worse'}</span>}
                 {mine && <span className="block text-[10px] text-amber-300">Equipped</span>}

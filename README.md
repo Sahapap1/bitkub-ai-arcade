@@ -53,7 +53,9 @@ Old saves (v1 or main-branch format) are rejected with 401; the client then retu
     drawn as a 9-slice overlay (`.map-frame-art`).
   - `icons/*.png`: 37 icons at 32×32 (menus, shop, 5 gear slots, 6 classes, 5 farm focuses, 5 maps, skull, spirit, team
     wiped, boss crown, mini-boss, lock, pending, NFT, gold, gear), used through `UiIcon` / `ClassIcon` and `PixelIcon`.
-  - Item icons per kind are still emoji.
+  - `items/<kind>.png`: 15 item pictures at 64×64 (11 weapon kinds + helm, armor, greaves, boots) via `ItemIcon`. The
+    picture is the same for every rarity; rarity only adds an aura (`.aura-<rarity>`: none → green → blue → purple →
+    pulsing gold → colour-shifting red).
 
 ## What v5.2 changed (done)
 

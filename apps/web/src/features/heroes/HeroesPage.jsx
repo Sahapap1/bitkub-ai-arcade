@@ -5,6 +5,7 @@ import { usePlayer } from '../../state/PlayerContext.jsx';
 import { api } from '../../services/api.js';
 import { Button, Panel, HeroPortrait, RarityTag, Bar, PixelIcon, Confirm, UiIcon } from '../../components/ui.jsx';
 import { heroImage } from '../../game/sprites/pixelArt.js';
+import ItemIcon from '../../components/ItemIcon.jsx';
 import GearPanel, { statText } from './GearPanel.jsx';
 
 // Roster slots: 96×96 on 1920×1080 (UI v5.3 4), never under 64 px.
@@ -55,7 +56,7 @@ export function HeroDetail({ hero, player, onGear, children }) {
               className="hov flex flex-col items-center justify-center gap-0.5 bg-black/30 border-2 hover:border-sky-400 p-1 h-14"
               style={{ borderColor: it ? RARITY_COLOR[it.rarity] : undefined }}
               title={it ? `${itemName(it)}${it.plus ? ` +${it.plus}` : ''}\n${statText(itemStats(it))}` : `${SLOT_LABEL[slot]} — empty (click to equip)`}>
-              <span className={`text-lg ${it ? '' : 'opacity-30'}`}>{it ? itemIcon(it) : <UiIcon name={`slot_${slot}`} size="1.4em" />}</span>
+              <span className={`text-lg ${it ? '' : 'opacity-30'}`}>{it ? <ItemIcon item={it} size="2em" /> : <UiIcon name={`slot_${slot}`} size="1.4em" />}</span>
               <span className="font-pixel text-[8px] text-slate-400">{it ? `+${it.plus}` : SLOT_LABEL[slot]}</span>
             </button>
           );

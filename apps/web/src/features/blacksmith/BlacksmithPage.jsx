@@ -7,6 +7,7 @@ import { Button, Panel, HeroPortrait, Currency, Confirm, PixelIcon, UiIcon } fro
 
 const TABS = [['hero', 'Enhance Hero'], ['item', 'Enhance Item'], ['slots', 'Team Slots']];
 const pct = (p) => `${Math.round((ENHANCE_SUCCESS[p] ?? 0) * 100)}%`;
+import ItemIcon from '../../components/ItemIcon.jsx';
 import { statText } from '../heroes/GearPanel.jsx';
 const rank = (r) => RARITIES.indexOf(r);
 
@@ -119,7 +120,7 @@ function ItemEnhance({ player, act, initialUid, setOutcome }) {
         <div className="flex-1 overflow-auto scroll-thin grid grid-cols-2 lg:grid-cols-3 gap-1.5 content-start">
           {items.map((it) => (
             <button key={it.uid} type="button" onClick={() => setUid(it.uid)} className={`text-left text-xs p-1.5 bg-black/40 border-2 ${it.uid === item?.uid ? 'border-white' : 'border-transparent'}`} style={{ color: RARITY_COLOR[it.rarity] }}>
-              {itemIcon(it)} {itemName(it)} {it.plus > 0 && <span className={it.plus >= MAX_PLUS ? 'text-amber-300 font-pixel' : 'text-amber-300'}>{it.plus >= MAX_PLUS ? 'MAX' : `+${it.plus}`}</span>}
+              <ItemIcon item={it} size="2em" /> {itemName(it)} {it.plus > 0 && <span className={it.plus >= MAX_PLUS ? 'text-amber-300 font-pixel' : 'text-amber-300'}>{it.plus >= MAX_PLUS ? 'MAX' : `+${it.plus}`}</span>}
               {owner(it.uid) && <span className="block text-[10px] text-slate-400">Worn by: {getHeroDef(owner(it.uid).heroId).name}</span>}
             </button>
           ))}
@@ -129,7 +130,7 @@ function ItemEnhance({ player, act, initialUid, setOutcome }) {
       <Panel className="w-[380px] shrink-0 p-4 flex flex-col gap-3">
         {item ? (
           <>
-            <div className="text-lg" style={{ color: RARITY_COLOR[item.rarity] }}>{itemIcon(item)} {itemName(item)} <span className="font-pixel text-amber-300">+{item.plus} ▶ +{Math.min(MAX_PLUS, item.plus + 1)}</span></div>
+            <div className="text-lg" style={{ color: RARITY_COLOR[item.rarity] }}><ItemIcon item={item} size="2.4em" /> {itemName(item)} <span className="font-pixel text-amber-300">+{item.plus} ▶ +{Math.min(MAX_PLUS, item.plus + 1)}</span></div>
             <div className="text-xs text-slate-300">Now: {statText(itemStats(item))}</div>
             {item.plus < MAX_PLUS && <div className="text-xs text-emerald-300">On success: {statText(itemStats({ ...item, plus: item.plus + 1 }))}</div>}
             <div className="grid grid-cols-2 gap-2 text-sm bg-black/30 p-2">

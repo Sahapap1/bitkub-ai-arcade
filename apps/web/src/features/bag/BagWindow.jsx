@@ -4,6 +4,7 @@ import { itemName, itemIcon, itemStats, getHeroDef, CLASS_INFO, classesForWeapon
 import { usePlayer } from '../../state/PlayerContext.jsx';
 import { api } from '../../services/api.js';
 import { Button, Panel, Modal, RarityTag, Confirm, UiIcon } from '../../components/ui.jsx';
+import ItemIcon from '../../components/ItemIcon.jsx';
 import { statText } from '../heroes/GearPanel.jsx';
 
 /**
@@ -67,9 +68,9 @@ export default function BagWindow({ open }) {
             <div className="grid grid-cols-[repeat(auto-fill,clamp(64px,5vw,96px))] gap-[clamp(10px,0.85vw,16px)] p-1">
               {list.map((it) => (
                 <button key={it.uid} type="button" onClick={() => setUid(it.uid)} title={itemName(it)}
-                  className={`relative aspect-square bg-black/50 border-3 flex items-center justify-center text-[clamp(30px,2.6vw,50px)] hover:brightness-125 ${item?.uid === it.uid ? 'outline-2 outline-white' : ''}`}
+                  className={`relative aspect-square bg-black/50 border-3 flex items-center justify-center hover:brightness-125 ${item?.uid === it.uid ? 'outline-2 outline-white' : ''}`}
                   style={{ borderColor: RARITY_COLOR[it.rarity] }}>
-                  {itemIcon(it)}
+                  <ItemIcon item={it} size="72%" />
                   {it.plus > 0 && <span className="absolute top-0 right-0.5 font-pixel text-[9px] text-amber-300">+{it.plus}</span>}
                   {newOnOpen.current.has(it.uid) && <span className="absolute top-0.5 left-0.5 w-2 h-2 rounded-full bg-rose-500" />}
                   {owner(it.uid) && <span className="absolute bottom-0 right-0.5 text-[8px] font-pixel text-emerald-300">E</span>}
@@ -86,7 +87,8 @@ export default function BagWindow({ open }) {
         <Panel className="w-[clamp(220px,15vw,360px)] shrink-0 p-[clamp(12px,1.1vw,22px)] flex flex-col gap-3">
           {item ? (
             <>
-              <div className="text-lg" style={{ color: RARITY_COLOR[item.rarity] }}>{itemIcon(item)} {itemName(item)} {item.plus > 0 && <span className="font-pixel text-amber-300">+{item.plus}</span>}</div>
+              <div className="flex justify-center py-2 bg-black/40 border-2 border-black"><ItemIcon item={item} size="clamp(72px,5vw,96px)" /></div>
+              <div className="text-lg" style={{ color: RARITY_COLOR[item.rarity] }}>{itemName(item)} {item.plus > 0 && <span className="font-pixel text-amber-300">+{item.plus}</span>}</div>
               <div className="flex gap-1.5 items-center"><RarityTag rarity={item.rarity} />{item.nft && <span className="font-pixel text-[10px] px-1.5 py-0.5 bg-cyan-500 text-cyan-950">NFT</span>}<span className="text-xs text-slate-300"><UiIcon name={`slot_${item.slot}`} size="1.4em" /> {SLOT_LABEL[item.slot]}</span></div>
               <div className="text-sm font-pixel text-emerald-300">{statText(itemStats(item))}</div>
               {item.slot === 'weapon'

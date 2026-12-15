@@ -3,6 +3,7 @@ import { RARITY_COLOR, RARITY_LABEL, NFT_RARITIES, ITEM_SLOTS } from '@pwd/share
 import { getHeroDef, itemName, itemIcon, SLOT_ICON, SLOT_LABEL } from '@pwd/game-rules';
 import { usePlayer } from '../../state/PlayerContext.jsx';
 import { Button, Panel, PixelIcon, UiIcon } from '../../components/ui.jsx';
+import ItemIcon from '../../components/ItemIcon.jsx';
 import { heroImage } from '../../game/sprites/pixelArt.js';
 
 const PACKS = [{ gold: 10000, bonus: 0 }, { gold: 55000, bonus: 10 }, { gold: 120000, bonus: 20 }, { gold: 650000, bonus: 30 }];
@@ -71,7 +72,7 @@ export default function MarketWindow({ arg }) {
                     })}
                     {tab === 'items' && sellItems.map((it) => (
                       <div key={it.uid} className={`p-1.5 bg-black/40 border-2 text-xs ${arg?.uid === it.uid ? 'border-white' : ''}`} style={{ borderColor: arg?.uid === it.uid ? undefined : RARITY_COLOR[it.rarity], color: RARITY_COLOR[it.rarity] }}>
-                        {itemIcon(it)} {itemName(it)}{it.plus ? ` +${it.plus}` : ''}
+                        <ItemIcon item={it} size="2em" /> {itemName(it)}{it.plus ? ` +${it.plus}` : ''}
                       </div>
                     ))}
                   </div>
