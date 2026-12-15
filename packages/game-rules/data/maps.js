@@ -1,8 +1,10 @@
-// Maps of one cycle (GDD 4.1, 9.4). Nightmare cycles reuse them with a dark palette.
+// The 5 maps (GDD v5.0 3.1): all open from the start, each one farms something different.
+// Nightmare reuses them with a dark palette. `farm` = what the map is for, `drops` = item slots it can drop.
 // `sky`/`far`/`mid`/`ground` drive the procedural parallax background; `fx` the ambient particles.
 export const MAPS = Object.freeze([
   {
-    id: 'shadow_forest', name: 'ป่าแห่งเงา', nameEn: 'Shadow Forest', icon: '🌲', fx: 'leaves',
+    id: 'shadow_forest', name: 'Shadow Forest', nameEn: 'Shadow Forest', icon: '🌲', fx: 'leaves',
+    farm: 'gold', farmLabel: 'Gold', farmIcon: '🪙', farmText: 'Farm: Gold (Very low item drops)', drops: ['weapon', 'hat', 'shirt', 'pants', 'shoes'],
     sky: [0x7dd3fc, 0xd9f99d], far: 0x4d7c0f, mid: 0x166534, ground: 0x65a30d, accent: 0xfacc15,
     monsters: [
       { id: 'slime_sprout', name: 'Slime Sprout', shape: 'slime', color: 0x84cc16 },
@@ -14,7 +16,8 @@ export const MAPS = Object.freeze([
     boss: { id: 'elder_treant', name: 'Elder Treant', shape: 'golem', color: 0x78350f },
   },
   {
-    id: 'crystal_cave', name: 'ถ้ำคริสตัล', nameEn: 'Crystal Cave', icon: '💎', fx: 'sparkles',
+    id: 'crystal_cave', name: 'Crystal Cave', nameEn: 'Crystal Cave', icon: '💎', fx: 'sparkles',
+    farm: 'exp', farmLabel: 'EXP', farmIcon: '✨', farmText: 'Farm: EXP (Leveling)', drops: ['weapon', 'hat', 'shirt', 'pants', 'shoes'],
     sky: [0x1e1b4b, 0x4c1d95], far: 0x3730a3, mid: 0x6d28d9, ground: 0x4338ca, accent: 0x67e8f9,
     monsters: [
       { id: 'crystal_beetle', name: 'Crystal Beetle', shape: 'slime', color: 0x67e8f9 },
@@ -26,7 +29,8 @@ export const MAPS = Object.freeze([
     boss: { id: 'crystal_wyrm', name: 'Crystal Wyrm', shape: 'golem', color: 0x22d3ee },
   },
   {
-    id: 'lost_desert', name: 'ทะเลทรายสาบสูญ', nameEn: 'Lost Desert', icon: '🏜', fx: 'sand',
+    id: 'lost_desert', name: 'Lost Desert', nameEn: 'Lost Desert', icon: '🏜', fx: 'sand',
+    farm: 'weapon', farmLabel: 'Weapons', farmIcon: '⚔', farmText: 'Farm: Weapons (Class-specific)', drops: ['weapon'],
     sky: [0xfdba74, 0xfef3c7], far: 0xd97706, mid: 0xb45309, ground: 0xfbbf24, accent: 0xf97316,
     monsters: [
       { id: 'sand_scorpion', name: 'Sand Scorpion', shape: 'beast', color: 0xca8a04 },
@@ -38,7 +42,8 @@ export const MAPS = Object.freeze([
     boss: { id: 'sun_pharaoh', name: 'Sun Pharaoh', shape: 'golem', color: 0xfacc15 },
   },
   {
-    id: 'ice_castle', name: 'ปราสาทน้ำแข็ง', nameEn: 'Ice Castle', icon: '❄', fx: 'snow',
+    id: 'ice_castle', name: 'Ice Castle', nameEn: 'Ice Castle', icon: '❄', fx: 'snow',
+    farm: 'hatShirt', farmLabel: 'Hat & Shirt', farmIcon: '🪖🛡', farmText: 'Farm: Hat & Shirt', drops: ['hat', 'shirt'],
     sky: [0x93c5fd, 0xf8fafc], far: 0xbfdbfe, mid: 0x60a5fa, ground: 0xe0f2fe, accent: 0xffffff,
     monsters: [
       { id: 'frost_wisp', name: 'Frost Wisp', shape: 'bat', color: 0xbae6fd },
@@ -50,7 +55,8 @@ export const MAPS = Object.freeze([
     boss: { id: 'glacier_king', name: 'Glacier King', shape: 'golem', color: 0x0ea5e9 },
   },
   {
-    id: 'lava_hell', name: 'นรกลาวา', nameEn: 'Lava Hell', icon: '🌋', fx: 'embers',
+    id: 'lava_hell', name: 'Lava Hell', nameEn: 'Lava Hell', icon: '🌋', fx: 'embers',
+    farm: 'pantsShoes', farmLabel: 'Pants & Shoes', farmIcon: '👖🥾', farmText: 'Farm: Pants & Shoes', drops: ['pants', 'shoes'],
     sky: [0x450a0a, 0x9a3412], far: 0x1c1917, mid: 0x7f1d1d, ground: 0x292524, accent: 0xf97316,
     monsters: [
       { id: 'magma_slime', name: 'Magma Slime', shape: 'slime', color: 0xf97316 },
@@ -63,4 +69,4 @@ export const MAPS = Object.freeze([
   },
 ]);
 
-export const cycleName = (cycle) => (cycle === 0 ? 'Normal' : cycle === 1 ? 'Nightmare' : `Nightmare ${'I'.repeat(Math.min(cycle, 3))}${cycle > 3 ? `+${cycle - 3}` : ''}`);
+export const modeName = (nightmare) => (nightmare ? 'Nightmare' : 'Normal');

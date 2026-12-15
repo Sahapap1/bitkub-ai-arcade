@@ -1,4 +1,4 @@
-// MySQL store via Prisma. The player document lives in `state` (JSON); bestWave and gold are
+// MySQL store via Prisma. The player document lives in `state` (JSON); the bestWave column (v5.0: Stage 10 clears) and gold are
 // copied into columns for admin queries. A normalized schema (Hero, Item, Run
 // tables) is the job of the Data Design document (GDD 13, next steps).
 export async function createPrismaStore() {
@@ -11,7 +11,7 @@ export async function createPrismaStore() {
       return row ? row.state : null;
     },
     async save(player) {
-      const data = { name: player.name, bestWave: player.bestWave, gold: player.gold, state: player };
+      const data = { name: player.name, bestWave: player.stats?.clears ?? 0, gold: player.gold, state: player }; // v5.0: no Best Wave — the column keeps the number of Stage 10 clears
       await prisma.player.upsert({ where: { id: player.id }, update: data, create: { id: player.id, ...data } });
     },
   };
