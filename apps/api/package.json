@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "node --env-file-if-exists=../../.env --watch src/index.js",
     "start": "node --env-file-if-exists=../../.env src/index.js",
-    "db:generate": "prisma generate --schema ../../database/prisma/schema.prisma"
+    "db:generate": "prisma generate --schema ../../database/prisma/schema.prisma",
+    "build": "npm run db:generate"
   },
   "dependencies": {
     "@prisma/client": "^6.19.3",
