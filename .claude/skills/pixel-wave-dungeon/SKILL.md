@@ -125,6 +125,9 @@ npm run balance
 
 ## Open items (not done yet)
 
+- **Nightmare is switched off** (`NIGHTMARE_ENABLED = false` in shared constants) until its assets exist: Dungeon hides the
+  mode switch, the server refuses Nightmare Runs, and saves farming Nightmare go back to Normal. Set it to `true` to restore.
+
 - Art: separate sun/moon (`<area>_sun.png`). Item toasts in the battle still use emoji text.
 - PixelLab UI pack is in `apps/web/src/assets/ui` (panel/plaque 9-slices, 6 frames, 37 icons). Item art is in `assets/ui/items` (rarity = CSS aura). Still missing: gauge art, rarity-tinted card frames (cards keep the CSS `.px-panel` so the rarity edge colour works).
   PixelLab works through the MCP in this project (`claude mcp add pixellab …`, local scope); `get_balance` shows $0 but
