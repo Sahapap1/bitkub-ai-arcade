@@ -1,16 +1,15 @@
 import { useState } from 'react';
-import { RARITY_COLOR, RARITY_LABEL, NFT_RARITIES, ITEM_SLOTS } from '@pwd/shared/constants';
-import { getHeroDef, itemName, itemIcon, SLOT_ICON, SLOT_LABEL } from '@pwd/game-rules';
+import { RARITY_COLOR, RARITY_LABEL, NFT_RARITIES } from '@pwd/shared/constants';
+import { getHeroDef } from '@pwd/game-rules';
 import { usePlayer } from '../../state/PlayerContext.jsx';
-import { Button, Panel, PixelIcon, UiIcon } from '../../components/ui.jsx';
-import ItemIcon from '../../components/ItemIcon.jsx';
+import { Button, Panel, PixelIcon } from '../../components/ui.jsx';
 import { heroImage } from '../../game/sprites/pixelArt.js';
 
 const PACKS = [{ gold: 10000, bonus: 0 }, { gold: 55000, bonus: 10 }, { gold: 120000, bonus: 20 }, { gold: 650000, bonus: 30 }];
-const TABS = [['topup', 'Top Up Gold'], ['heroes', 'Hero Market (Epic+)'], ['items', 'Item Market (Epic+)']];
+const TABS = [['topup', 'Top Up Gold'], ['heroes', 'Hero Market (Epic+)']];
 
 /**
- * Market (UI v5.0 8): Gold top-up, and trading of Epic+ heroes and Epic+ items (the NFTs). All of it needs a
+ * Market: Gold top-up and trading of Epic+ heroes (the NFTs). The Item Market was removed at the owner's request. All of it needs a
  * wallet and smart contracts (Phase 3), so this window is a preview only: no payment or transaction can happen here.
  * "My Listings" lists what the player could sell: Epic+, not in the team / not worn.
  */
@@ -19,7 +18,6 @@ export default function MarketWindow({ arg }) {
   const [tab, setTab] = useState(TABS.some(([id]) => id === arg?.tab) ? arg.tab : 'topup');
   const [sub, setSub] = useState(arg?.uid ? 'sell' : 'buy');
   const sellHeroes = player.heroes.filter((h) => h.nft && !h.sellBlock); // not in the team, never the last hero
-  const sellItems = player.items.filter((i) => i.nft && !i.sellBlock);
 
   return (
     <div className="h-full flex flex-col">
@@ -51,17 +49,16 @@ export default function MarketWindow({ arg }) {
                 ))}
               </div>
               <div className="flex gap-1.5 flex-wrap justify-center text-[11px]">
-                {tab === 'items' && ITEM_SLOTS.map((s) => <span key={s} className="px-1.5 py-0.5 bg-black/40 text-slate-300"><UiIcon name={`slot_${s}`} size="1.4em" /> {SLOT_LABEL[s]}</span>)}
                 {NFT_RARITIES.map((r) => <span key={r} className="px-1.5 py-0.5 bg-black/40 font-pixel" style={{ color: RARITY_COLOR[r] }}>{RARITY_LABEL[r]}</span>)}
                 <span className="px-1.5 py-0.5 bg-black/40 text-slate-300">+0 – +10</span>
               </div>
               {sub === 'sell' ? (
                 <div className="w-full">
                   <p className="text-xs text-slate-400 mb-2">
-                    {tab === 'heroes' ? 'Epic+ heroes not in the active team' : 'Epic+ items not equipped'} — listing opens in Phase 3
+                    Epic+ heroes not in the active team — listing opens in Phase 3
                   </p>
                   <div className="grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-1.5 text-left">
-                    {tab === 'heroes' && sellHeroes.map((h) => {
+                    {sellHeroes.map((h) => {
                       const def = getHeroDef(h.heroId);
                       return (
                         <div key={h.uid} className={`flex items-center gap-2 p-1.5 bg-black/40 border-2 ${arg?.uid === h.uid ? 'border-white' : ''}`} style={{ borderColor: arg?.uid === h.uid ? undefined : RARITY_COLOR[def.rarity] }}>
@@ -70,28 +67,13 @@ export default function MarketWindow({ arg }) {
                         </div>
                       );
                     })}
-                    {tab === 'items' && sellItems.map((it) => (
-                      <div key={it.uid} className={`p-1.5 bg-black/40 border-2 text-xs ${arg?.uid === it.uid ? 'border-white' : ''}`} style={{ borderColor: arg?.uid === it.uid ? undefined : RARITY_COLOR[it.rarity], color: RARITY_COLOR[it.rarity] }}>
-                        <ItemIcon item={it} size="2em" /> {itemName(it)}{it.plus ? ` +${it.plus}` : ''}
-                      </div>
-                    ))}
                   </div>
-                  {!(tab === 'heroes' ? sellHeroes : sellItems).length && (
-                    <p className="text-sm text-slate-500">No sellable Epic+ {tab === 'heroes' ? 'heroes' : 'items'} yet{tab === 'items' ? ' — farm Nightmare for Epic+ drops' : ''}</p>
-                  )}
+                  {!sellHeroes.length && <p className="text-sm text-slate-500">No sellable Epic+ heroes yet</p>}
                 </div>
               ) : (
-                <p className="text-sm text-slate-300">
-                  {tab === 'heroes'
-                    ? 'Trade Epic / Legendary / Mythic hero NFTs between players for crypto'
-                    : 'Trade Epic / Legendary / Mythic item NFTs between players for crypto'}
-                </p>
+                <p className="text-sm text-slate-300">Trade Epic / Legendary / Mythic hero NFTs between players for crypto</p>
               )}
-              <p className="text-xs text-slate-400">
-                {tab === 'heroes'
-                  ? 'Enhance level stays with the hero · Gear returns to the Bag · Active team heroes are hidden · Fee + Royalty shown before confirming'
-                  : 'Enhance level stays with the item · Equipped items are hidden · Fee + Royalty shown before confirming'}
-              </p>
+              <p className="text-xs text-slate-400">Enhance level stays with the hero · Gear returns to the Bag · Active team heroes are hidden · Fee + Royalty shown before confirming</p>
             </>
           )}
           <Button color="gold" disabled>Connect Wallet (not open yet)</Button>

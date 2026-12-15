@@ -100,15 +100,11 @@ export default function BagWindow({ open }) {
               <div className="flex flex-col gap-2 mt-auto">
                 <Button color="brick" size="sm" className="w-full whitespace-nowrap" onClick={() => open('blacksmith', { tab: 'item', uid: item.uid })}>Enhance →</Button>
                 <Button color="blue" size="sm" className="w-full whitespace-nowrap" onClick={() => open('heroes', { uid: wearer?.uid, gear: true, itemSlot: item.slot })}>Equip on Hero →</Button>
-                {/* Dual Sell (UI v5.2 5): Gold for any unequipped item; Market for unequipped Epic+ only. */}
+                {/* Items sell for Gold only (the Item Market was removed). */}
                 <span className="block" title={item.sellBlock ?? `Sell for ${item.sellGold.toLocaleString()} Gold`}>
                   <Button color={item.sellBlock ? 'gray' : 'gold'} size="sm" className="w-full whitespace-nowrap inline-flex items-center justify-center gap-1.5" disabled={Boolean(item.sellBlock)} onClick={() => setSelling(item)}>
                     Sell for Gold <UiIcon name="gold" size="1.3em" />{item.sellGold.toLocaleString()}
                   </Button>
-                </span>
-                <span className="block" title={!item.nft ? 'Only Epic+ items can be sold on Market' : item.sellBlock ?? 'List on the Item Market'}>
-                  <Button color={item.nft && !item.sellBlock ? 'red' : 'gray'} size="sm" className="w-full whitespace-nowrap" disabled={!item.nft || Boolean(item.sellBlock)}
-                    onClick={() => open('market', { tab: 'items', uid: item.uid })}>Sell on Market →</Button>
                 </span>
               </div>
               {item.sellBlock && <p className="text-[11px] text-orange-300">⚔ {item.sellBlock}</p>}
