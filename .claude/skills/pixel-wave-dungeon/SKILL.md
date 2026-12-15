@@ -15,7 +15,7 @@ description: How to run, change and ship Pixel Wave Dungeon (this repo). Read it
 | | |
 |---|---|
 | Design docs implemented | `GDD_Game_v5.3.md` · `UI_Design_v5.3.md` · `Art_Design_v1.4.md` |
-| Branch with the latest work | `version5` (not merged into `main` yet) |
+| Branch with the latest work | `main` (merged from `version5` at `7cf5aa9`) |
 | Save version | `SAVE_VERSION = 6` (accepts v3–v6, migrates on load) |
 | Tests | `npm test` → 21 rule tests pass |
 | Where the design docs live | Not in the repo. The owner keeps them outside it (e.g. `~/Desktop/ai_arcane/GDD_Game_vX.md`, `UI_Design_vX.md`, `Art_Design_vX.md`) and attaches them to the request |
@@ -121,7 +121,7 @@ npm run balance
 | v5.0 + Art v1.1 | `93cc24c` (`version4`) | 5 maps × 10 stages loop, farm by map, Nightmare per map, 5 item slots, EVA/CRIT RES, NFT = Epic+ |
 | v5.1 + Art v1.2 | `ae8128c` | English UI, double-click / drag-and-drop team, full-width Sell |
 | v5.2 + Art v1.3 | `5e20732`, merged `fdf56f4` | 6-slot team, drag-out, empty-team lock (last squad keeps fighting), Sell for Gold, old saves load again |
-| v5.3 + Art v1.4 | `version5` | Zero-pause transitions, death wait before reset, JRPG theme, map frames, Stage Tracker, simpler hero cards, Bag filters, 3+2 Dungeon |
+| v5.3 + Art v1.4 | `version5`, merged `7cf5aa9` | Zero-pause transitions, death wait before reset, JRPG theme, map frames, Stage Tracker, simpler hero cards, Bag filters, 3+2 Dungeon |
 
 ## Open items (not done yet)
 
