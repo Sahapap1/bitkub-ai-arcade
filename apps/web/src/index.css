@@ -1,12 +1,17 @@
 @import 'tailwindcss';
 
+/* UI v5.3: Retro Japanese Dungeon (16-bit SNES JRPG). Palette from UI 8.1. */
 @theme {
   --font-pixel: 'Silkscreen', 'Tahoma', 'Leelawadee UI', sans-serif;
-  --font-sans: 'Leelawadee UI', 'Noto Sans Thai', 'Tahoma', system-ui, sans-serif;
-  --color-ink: #0b0a14;
-  --color-panel: #17142a;
-  --color-panel-2: #221d3b;
-  --color-line: #3b3463;
+  --font-sans: 'Pixelify Sans', 'Leelawadee UI', 'Noto Sans Thai', 'Tahoma', system-ui, sans-serif;
+  --color-ink: #0d0b10;
+  --color-panel: #1a1c2c;
+  --color-panel-2: #262335;
+  --color-line: #3b3340;
+  --color-stone: #5c5263;
+  --color-brass: #d4a238;
+  --color-brass-hi: #ffe07d;
+  --color-frame: #141013;
   --color-gold: #fbbf24;
   --color-token: #22d3ee;
 }
@@ -15,23 +20,58 @@ html, body, #root { height: 100%; margin: 0; background: var(--color-ink); color
 body { font-family: var(--font-sans); -webkit-tap-highlight-color: transparent; user-select: none; }
 canvas, .pixelated { image-rendering: pixelated; image-rendering: crisp-edges; }
 
-/* Chunky pixel panels and buttons */
+/* Pixel text: crisp, 1–2 px hard black drop shadow (UI v5.3 1.1). */
+.font-pixel { text-shadow: 1px 1px 0 #000, 2px 2px 0 #0008; -webkit-font-smoothing: none; font-smooth: never; }
+
+/*
+ * 9-slice JRPG panel (UI v5.3 1.1): dark slate fill, carved stone edge (2-tone bevel), brass corner rivets,
+ * 2 px hard black drop shadow. Corners are four background squares, so an inline border colour (rarity) still works.
+ */
 .px-panel {
-  background: var(--color-panel);
-  border: 3px solid var(--color-line);
-  box-shadow: inset 0 0 0 2px #0006, 0 4px 0 #0008;
+  background-color: var(--color-panel);
+  background-image:
+    linear-gradient(var(--color-brass-hi), var(--color-brass-hi)), linear-gradient(var(--color-brass-hi), var(--color-brass-hi)),
+    linear-gradient(var(--color-brass-hi), var(--color-brass-hi)), linear-gradient(var(--color-brass-hi), var(--color-brass-hi));
+  background-size: 4px 4px;
+  background-position: 1px 1px, right 1px top 1px, left 1px bottom 1px, right 1px bottom 1px;
+  background-repeat: no-repeat;
+  border: 3px solid var(--color-stone);
+  box-shadow: inset 0 0 0 2px var(--color-frame), inset 2px 2px 0 2px #ffffff10, 0 0 0 2px var(--color-frame), 3px 3px 0 2px #000;
 }
+/*
+ * PixelLab 9-slice panel (UI v5.3 8.2): stone frame with brass corners, from the PixelLab UI kit
+ * (assets/ui/kit_source.png → panel.png). 1:1 pixels; ×2 on 1920-wide screens like the rest of the art.
+ * Used by windows and large panels. Cards that need a rarity-coloured edge keep .px-panel.
+ */
+.pl-panel {
+  border-style: solid;
+  border-width: 11px;
+  border-image: url('./assets/ui/panel.png') 11 fill / 11px stretch;
+  background: none;
+  image-rendering: pixelated;
+  filter: drop-shadow(2px 2px 0 #000);
+}
+@media (min-width: 1800px) { .pl-panel { border-width: 22px; border-image-width: 22px; } }
+
+/* Buttons: dark category fill recessed in a stone-and-brass edge (UI v5.3 1.2). */
+/* Button edge = the PixelLab stone rail with brass rivets (assets/ui/plaque.png); the category colour fills the middle. */
 .px-btn {
   font-family: var(--font-pixel);
-  border: 3px solid #0008;
-  box-shadow: inset -3px -3px 0 #0004, inset 3px 3px 0 #fff3, 0 3px 0 #000a;
+  border-style: solid;
+  border-width: 5px 6px;
+  border-image: url('./assets/ui/plaque.png') 5 6 / 5px 6px stretch;
+  background-clip: padding-box;
+  image-rendering: pixelated;
+  box-shadow: inset -2px -2px 0 #0005, inset 2px 2px 0 #fff2, 2px 2px 0 #000;
+  text-shadow: 1px 1px 0 #000;
   transition: transform 80ms, filter 80ms;
 }
-.px-btn:not(:disabled):hover { filter: brightness(1.12); }
-.px-btn:not(:disabled):active { transform: translateY(2px); box-shadow: inset 3px 3px 0 #0004, 0 1px 0 #000a; }
-.px-btn:disabled { filter: grayscale(0.8) brightness(0.6); cursor: not-allowed; }
+.px-btn:not(:disabled):hover { filter: brightness(1.15); transform: translateY(-2px); box-shadow: inset 0 0 0 1px var(--color-brass-hi), inset -2px -2px 0 #0005, inset 2px 2px 0 #fff2, 0 0 6px #ffe07d88, 2px 4px 0 #000; }
+.px-btn:not(:disabled):active { filter: brightness(0.9); transform: translateY(2px); box-shadow: inset 2px 2px 0 #0006; }
+.px-btn:disabled { filter: grayscale(0.6) brightness(0.6); cursor: not-allowed; }
 
-.scroll-thin { scrollbar-width: thin; scrollbar-color: #3b3463 transparent; }
+.scroll-thin { scrollbar-width: thin; scrollbar-color: #5c5263 transparent; }
+select { font-family: var(--font-sans); }
 
 @keyframes pop-in { 0% { transform: scale(0.6); opacity: 0; } 70% { transform: scale(1.08); } 100% { transform: scale(1); opacity: 1; } }
 @keyframes float-up { 0% { transform: translateY(8px); opacity: 0; } 20% { opacity: 1; } 100% { transform: translateY(-24px); opacity: 0; } }
@@ -56,17 +96,69 @@ canvas, .pixelated { image-rendering: pixelated; image-rendering: crisp-edges; }
 
 /* Buttons: normal · hover (+15% light, 2 px gold edge, lift 2 px, hand cursor) · pressed (down 2 px, −10%) (UI 1.1). */
 .hov { cursor: pointer; transition: transform 90ms, filter 90ms, box-shadow 90ms; }
-.hov:not(:disabled):hover { filter: brightness(1.15); transform: translateY(-2px); box-shadow: 0 0 0 2px #fbbf24, 0 4px 0 #000a; }
-.hov:not(:disabled):active { filter: brightness(0.9); transform: translateY(2px); box-shadow: 0 0 0 2px #fbbf24; }
+.hov:not(:disabled):hover { filter: brightness(1.15); transform: translateY(-2px); box-shadow: 0 0 0 2px var(--color-brass-hi), 0 0 8px #ffe07d88, 2px 4px 0 #000; }
+.hov:not(:disabled):active { filter: brightness(0.9); transform: translateY(2px); box-shadow: 0 0 0 2px var(--color-brass); }
 .hov:disabled { filter: grayscale(1) opacity(0.5); cursor: not-allowed; }
-.btn-3d { border: 2px solid #000; box-shadow: inset -3px -3px 0 #0005, inset 3px 3px 0 #fff2, 0 3px 0 #000a; }
-.btn-3d.is-open { filter: brightness(1.25); box-shadow: 0 0 0 2px #fde68a, inset 3px 3px 0 #0005; }
+/* Big menu buttons: the PixelLab stone rail at ×2 around the dark category colour (UI v5.3 1.2). */
+.btn-3d {
+  border-style: solid;
+  border-width: 10px 12px;
+  border-image: url('./assets/ui/plaque.png') 5 6 / 10px 12px stretch;
+  background-clip: padding-box;
+  image-rendering: pixelated;
+  box-shadow: inset -3px -3px 0 #0005, inset 3px 3px 0 #fff2, 3px 3px 0 #000;
+}
+.btn-3d.is-open { filter: brightness(1.25); box-shadow: 0 0 0 2px var(--color-brass-hi), inset 0 0 0 2px var(--color-brass-hi), inset 3px 3px 0 #0005; }
 /* Shop: a light runs around the edge on hover (UI 2.5). */
 .shop-sparkle { overflow: hidden; }
 .shop-sparkle::after { content: ''; position: absolute; inset: -40%; background: conic-gradient(from 0deg, transparent 0 80%, #f5d0fe 88%, transparent 96%); opacity: 0; pointer-events: none; }
 .shop-sparkle:hover::after { opacity: 0.55; animation: spin-slow 1.6s linear infinite; }
 .shop-sparkle > * { position: relative; z-index: 1; }
-.battle-box { border: 2px solid #2a2440; box-shadow: 0 0 0 2px #000; }
+.battle-box { border: 3px solid var(--color-stone); box-shadow: 0 0 0 2px var(--color-frame), inset 0 0 0 1px #000, 3px 3px 0 2px #000; }
+
+/*
+ * Map-themed outer game frame (UI v5.3 1.3): PixelLab border art per map and for Nightmare
+ * (assets/ui/frames/*.png), drawn as a 9-slice overlay on top of the game edges. The game itself is inset by
+ * the full frame width, so the frame never covers the Top Bar, menus, battle or Shop. Slices are in source pixels.
+ */
+.map-frame {
+  --frame-w: clamp(16px, 1.15vw, 22px); --frame-bg: #0d0b10; padding: var(--frame-w);
+  /* Theme colour only behind the frame strip; the main screen keeps its own ink background. */
+  background: linear-gradient(var(--color-ink), var(--color-ink)) content-box, var(--frame-bg);
+}
+.map-frame-art {
+  position: absolute; inset: 0; z-index: 80; pointer-events: none;
+  border-style: solid; border-width: var(--frame-w); image-rendering: pixelated;
+  border-image-source: var(--frame-img); border-image-slice: var(--frame-slice); border-image-width: var(--frame-w); border-image-repeat: round;
+}
+.map-frame[data-theme='shadow_forest'] { --frame-img: url('./assets/ui/frames/shadow_forest.png'); --frame-slice: 26; --frame-bg: #16241a; }
+.map-frame[data-theme='crystal_cave'] { --frame-img: url('./assets/ui/frames/crystal_cave.png'); --frame-slice: 20; --frame-bg: #15142a; }
+.map-frame[data-theme='lost_desert'] { --frame-img: url('./assets/ui/frames/lost_desert.png'); --frame-slice: 34; --frame-bg: #3a2a14; }
+.map-frame[data-theme='ice_castle'] { --frame-img: url('./assets/ui/frames/ice_castle.png'); --frame-slice: 16; --frame-bg: #1c2a3a; }
+.map-frame[data-theme='lava_hell'] { --frame-img: url('./assets/ui/frames/lava_hell.png'); --frame-slice: 24; --frame-bg: #1a0f0f; }
+.map-frame[data-theme='nightmare'] { --frame-img: url('./assets/ui/frames/nightmare.png'); --frame-slice: 26; --frame-bg: #14050a; }
+
+/*
+ * Menu windows (UI v5.3 3): enlarged readable text. The windows were written with small fixed sizes; inside a
+ * menu they are lifted to the v5.3 minimums (body 18–20 px, tabs/buttons 20–22 px on 1920×1080), scaled by width.
+ */
+.menu-body { font-size: clamp(14px, 1vw, 20px); }
+.menu-body :is(.text-\[7px\], .text-\[8px\], .text-\[9px\]) { font-size: clamp(11px, 0.72vw, 14px); }
+.menu-body :is(.text-\[10px\], .text-\[11px\], .text-xs) { font-size: clamp(12px, 0.85vw, 17px); }
+.menu-body .text-sm { font-size: clamp(14px, 0.98vw, 19px); }
+.menu-body .text-lg { font-size: clamp(17px, 1.2vw, 24px); }
+.menu-body .px-btn.text-\[11px\] { font-size: clamp(10px, 0.66vw, 17px); padding: 0.4em 0.45em; }
+.menu-body .px-btn.text-sm { font-size: clamp(13px, 0.95vw, 19px); padding: 0.5em 0.85em; }
+.menu-body select { font-size: clamp(12px, 0.85vw, 17px); padding: 0.35em 0.5em; }
+
+/* Center Stage Tracker (UI v5.3 2.2). */
+.stage-node { width: clamp(22px, 1.9vw, 36px); height: clamp(22px, 1.9vw, 36px); display: flex; align-items: center; justify-content: center; position: relative; }
+@keyframes cursor-blink { 0%,100% { box-shadow: 0 0 0 2px #ffe07d, 0 0 10px #ffe07d; } 50% { box-shadow: 0 0 0 2px #d4a238, 0 0 2px #d4a238; } }
+.stage-node.is-current { animation: cursor-blink 0.9s steps(2) infinite; }
+@keyframes walker { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-2px); } }
+.stage-walker { display: inline-block; animation: walker 0.5s steps(2) infinite; }
+@keyframes dead-stamp { from { transform: rotate(-14deg) scale(1.8); opacity: 0; } to { transform: rotate(-14deg) scale(1); opacity: 1; } }
+.dead-stamp { animation: dead-stamp 260ms ease-out both; }
 
 @keyframes blink-red { 0%,100% { background: #ef4444; } 50% { background: #7f1d1d; } }
 .animate-blink-red { animation: blink-red 0.6s steps(2) infinite; }
@@ -78,3 +170,20 @@ canvas, .pixelated { image-rendering: pixelated; image-rendering: crisp-edges; }
 .animate-slide-wave { animation: slide-wave 300ms ease-out; }
 @keyframes frame-in { from { opacity: 0; } to { opacity: 1; } }
 .animate-frame-in { animation: frame-in 1s ease-out; }
+
+/*
+ * Item rarity aura (owner request, v5.3): the item picture is the same for every rarity; only a glow that follows the
+ * sprite outline changes. Common has none, then a growing glow; Legendary pulses, Mythic shifts through colours.
+ */
+.aura-common { filter: none; }
+.aura-uncommon { filter: drop-shadow(0 0 1px #4ade80) drop-shadow(0 0 3px #38b764cc); }
+.aura-rare { filter: drop-shadow(0 0 1px #93c5fd) drop-shadow(0 0 4px #3b82f6) drop-shadow(0 0 6px #3b82f666); }
+.aura-epic { filter: drop-shadow(0 0 1px #c084fc) drop-shadow(0 0 4px #a855f7) drop-shadow(0 0 7px #a855f766); }
+@keyframes aura-legendary { 0%,100% { filter: drop-shadow(0 0 1px #fde68a) drop-shadow(0 0 4px #f59e0b) drop-shadow(0 0 8px #f59e0b88); } 50% { filter: drop-shadow(0 0 1px #fde68a) drop-shadow(0 0 6px #f59e0b) drop-shadow(0 0 12px #f59e0baa); } }
+.aura-legendary { animation: aura-legendary 1.6s ease-in-out infinite; }
+@keyframes aura-mythic {
+  0%,100% { filter: drop-shadow(0 0 1px #fecaca) drop-shadow(0 0 5px #ef4444) drop-shadow(0 0 10px #ef4444aa); }
+  33% { filter: drop-shadow(0 0 1px #fde68a) drop-shadow(0 0 5px #f59e0b) drop-shadow(0 0 10px #a855f7aa); }
+  66% { filter: drop-shadow(0 0 1px #e9d5ff) drop-shadow(0 0 5px #a855f7) drop-shadow(0 0 10px #3b82f6aa); }
+}
+.aura-mythic { animation: aura-mythic 2.4s linear infinite; }

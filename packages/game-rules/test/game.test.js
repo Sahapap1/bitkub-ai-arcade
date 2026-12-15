@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRng } from '@pwd/shared/utils';
 import {
-  TICK_MS, PITY_LIMIT, BAG_START_SLOTS, ITEM_GOLD_VALUE, SUMMON_RATES, GAME_SPEED, RUN_RESTART_MS, HEARTBEAT_TIMEOUT_MS,
+  TICK_MS, DEATH_WAIT_MS, PITY_LIMIT, BAG_START_SLOTS, ITEM_GOLD_VALUE, SUMMON_RATES, GAME_SPEED, RUN_RESTART_MS, HEARTBEAT_TIMEOUT_MS,
   RARITIES,
 } from '@pwd/shared/constants';
 import {
@@ -56,13 +56,20 @@ test('Run loop: Stage 10 cleared or a wipe → summary → Stage 1 again on the 
   strong(p);
   startRun(p, { mapIndex: 2 }, { now: T0, seed: 3, runId: 'r1' });
   let t = T0;
-  while (p.run.id === 'r1' && t < T0 + HOUR) { t += 4_000; syncPlayer(p, t); }
+  let endedAt = null;
+  while (p.run.id === 'r1' && t < T0 + HOUR) {
+    t += 4_000;
+    syncPlayer(p, t);
+    if (p.run.id === 'r1' && p.run.ended) endedAt ??= timeAtTick(p.run, p.run.endTick);
+  }
   assert.notEqual(p.run.id, 'r1');
   assert.equal(p.lastSummary.reason, 'cleared');
   assert.equal(p.lastSummary.stage, 10);
   assert.equal(p.run.mapIndex, 2, 'same map');
   assert.equal(p.run.waves[0]?.wave ?? p.run.cursor.wave, 1, 'Stage 1');
   assert.equal(p.run.timing.startedAt, p.lastSummary.at + RUN_RESTART_MS);
+  // GDD v5.3 4.1: the summary waits for the boss's Death animation.
+  if (endedAt !== null) assert.equal(p.lastSummary.at, endedAt + DEATH_WAIT_MS);
   assert.ok(p.run.cursor.state.every((s, i) => s.hp === p.run.team[i].stats.hp), 'full HP');
   assert.ok(p.cleared.lost_desert.normal && nightmareOpen(p, 2) && !nightmareOpen(p, 0), 'Nightmare opens on that map only');
   // A weak team wipes and starts over too.

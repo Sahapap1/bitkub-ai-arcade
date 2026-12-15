@@ -1,7 +1,7 @@
-# Pixel Wave Dungeon — v5.2 (branch `version4`)
+# Pixel Wave Dungeon — v5.3 (branch `version5`)
 
-Idle Dungeon · 5 Maps × 10 Stages · NFT Hero Collector. Built from `GDD_Game_v5.2.md`, `UI_Design_v5.2.md` and
-`Art_Design_v1.3.md`. The v3.0–v4.1 notes below are kept for history; where v5.x changed a rule, the v5.x section wins.
+Idle Dungeon · 5 Maps × 10 Stages · NFT Hero Collector. Built from `GDD_Game_v5.3.md`, `UI_Design_v5.3.md` and
+`Art_Design_v1.4.md`. The v3.0–v4.1 notes below are kept for history; where v5.x changed a rule, the v5.x section wins.
 
 Monorepo (npm workspaces):
 
@@ -23,6 +23,39 @@ npm run balance     # how far sample teams reach
 ```
 
 Old saves (v1 or main-branch format) are rejected with 401; the client then returns to the title screen. Start a new guest.
+
+## What v5.3 changed (done)
+
+- **Zero-pause stage transitions** (GDD 4.2, Art 6): after the last kill of Stages 1–9 the heroes walk straight on while
+  the backdrop scrolls for the whole transition (`WAVE_TRANSITION_TICKS`), then go straight into the next fight. No idle
+  frames between stages.
+- **Death wait** (GDD 4.1): on a team wipe or a Stage 10 clear the last Death animation plays out first. The server
+  closes the Run `DEATH_WAIT_MS` (900 ms ⚙️) after the final blow, then the farm summary shows and Stage 1 starts
+  `RUN_RESTART_MS` later. The battle shows `💀 TEAM WIPED` / `🏆 STAGE 10 CLEARED!` at the same moment. No save change.
+- **Retro JRPG theme** (UI 1): stone-and-brass 9-slice look for panels, buttons and windows (CSS: carved stone edge,
+  brass corner rivets, hard 2 px drop shadow), pixel text with a black drop shadow, `Pixelify Sans` for body text,
+  rarity colours from the UI 8.1 palette.
+- **Map-themed outer frame** (UI 1.3): a pixel border around the whole game that follows the Run on screen: moss
+  (Shadow Forest), crystal (Crystal Cave), sandstone (Lost Desert), frost (Ice Castle), obsidian/magma (Lava Hell), and
+  crimson with skull corners in Nightmare.
+- **Center Stage Tracker** (UI 2.2) above the battle: map + mode, farm icon, 👥 alive/total and 💀 fallen (red once
+  someone dies), and 10 nodes: cleared ✓, the current node blinks with the party walker, ⚔ Stage 8, 💀 Stage 10. The
+  top-right STAGE box stays.
+- **Hero cards** (UI 2.5): stats and gear icons are gone. Large portrait, Name +Enhance, class icon, rarity + Lv, thick HP
+  and SK gauges. A fallen hero turns grey with 💀 and a DEAD stamp. Full stats and gear are still in the tooltip.
+- **Menus** (UI 3–6): bigger window header and readable minimum text sizes inside every window (`.menu-body` in
+  `index.css`); Heroes and Bag use larger slots and gaps; Bag has category tabs on row 1 and one row of rarity pills on row 2
+  (the class filter and sort list from UI 5 were removed at the owner's request; items are newest first); Dungeon shows 3 + 2 large map cards.
+- **PixelLab UI art** (UI 8.2, Art 9), made with the PixelLab MCP and stored in `apps/web/src/assets/ui/`:
+  - `panel.png` (9-slice stone + brass window/panel, `.pl-panel`) and `plaque.png` (button rail, `.px-btn` / `.btn-3d`),
+    cut from the generated kit `kit_source.png`.
+  - `frames/<map>.png`: 6 outer frames (5 maps + Nightmare), cropped and centre-cleared from `source/frame_*.png`,
+    drawn as a 9-slice overlay (`.map-frame-art`).
+  - `icons/*.png`: 37 icons at 32×32 (menus, shop, 5 gear slots, 6 classes, 5 farm focuses, 5 maps, skull, spirit, team
+    wiped, boss crown, mini-boss, lock, pending, NFT, gold, gear), used through `UiIcon` / `ClassIcon` and `PixelIcon`.
+  - `items/<kind>.png`: 15 item pictures at 64×64 (11 weapon kinds + helm, armor, greaves, boots) via `ItemIcon`. The
+    picture is the same for every rarity; rarity only adds an aura (`.aura-<rarity>`: none → green → blue → purple →
+    pulsing gold → colour-shifting red).
 
 ## What v5.2 changed (done)
 

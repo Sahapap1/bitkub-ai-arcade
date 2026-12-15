@@ -1,3 +1,4 @@
+import UiIcon, { UI_ICONS } from './UiIcon.jsx';
 // 8x8 pixel icons as crisp SVG. Each letter maps to a colour; '.' is transparent.
 const O = '#1b1530';
 const ICONS = {
@@ -20,7 +21,14 @@ const ICONS = {
   star: { c: { o: O, y: '#fde047' }, r: ['...oo...', '...yy...', 'oyyyyyyo', '.oyyyyo.', '..yyyy..', '.yyo.yy.', '.yo...y.', '........'] },
 };
 
+// Names that now come from the PixelLab icon set (UI v5.3 8.2).
+const PIXELLAB = {
+  hero: 'menu_heroes', bag: 'menu_bag', map: 'menu_dungeon', hammer: 'menu_blacksmith', chest: 'menu_market', orb: 'menu_shop',
+  gold: 'gold', lock: 'lock', gear: 'gear', sword: 'slot_weapon',
+};
+
 export default function PixelIcon({ name, size = 16, className = '' }) {
+  if (PIXELLAB[name] && UI_ICONS[PIXELLAB[name]]) return <UiIcon name={PIXELLAB[name]} size={size} className={className} />;
   const icon = ICONS[name];
   if (!icon) return null;
   return (
