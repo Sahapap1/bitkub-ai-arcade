@@ -18,7 +18,7 @@ export default function TitleScreen() {
     <div className="h-full flex flex-col items-center justify-center gap-6 p-6">
       <div className="text-center">
         <div className="flex justify-center gap-2 mb-3">
-          {['rookie_knight', 'village_archer', 'apprentice_cleric', 'void_empress', 'dragon_lancer'].map((id, i) => (
+          {['rookie_knight', 'hedge_mage', 'apprentice_cleric', 'void_empress', 'dragon_lancer'].map((id, i) => (
             <img key={id} src={heroImage(id)} alt="" className="pixelated w-14 h-14 animate-bob" style={{ animationDelay: `${i * 0.2}s` }} />
           ))}
         </div>

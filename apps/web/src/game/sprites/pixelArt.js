@@ -1,7 +1,7 @@
 // Procedural pixel art. Every hero and monster is drawn pixel by pixel on a tiny canvas
 // with an automatic dark outline, then used both as a Phaser texture and as a React <img>.
 import { getHeroDef, CLASS_INFO } from '@pwd/game-rules';
-import { sheetFor } from './sheets.js';
+import { sheetFor, monsterSheetFor } from './sheets.js';
 
 export const OUTLINE = 0x14101e;
 export const HERO_SIZE = 20;
@@ -206,6 +206,9 @@ export function heroImage(heroId, silhouette = false) {
   return urlCache.get(key);
 }
 export function monsterImage(m) {
+  // Monsters with a hand-drawn sheet use its portrait; Nightmare ones keep the dark procedural look.
+  const sheet = monsterSheetFor(m.id);
+  if (sheet && !m.nightmare) return sheet.portrait;
   const key = monsterKey(m);
   if (!urlCache.has(key)) urlCache.set(key, monsterCanvas(m).toDataURL());
   return urlCache.get(key);

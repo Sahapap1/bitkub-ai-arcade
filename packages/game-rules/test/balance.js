@@ -9,9 +9,9 @@ const mk = (heroId, level = 1, plus = 0) => {
 };
 
 const TEAMS = {
-  'Starters (3, Lv1)            target W30-50': () => [mk('rookie_knight'), mk('village_archer'), mk('apprentice_cleric')],
-  'Starters (3, Lv20)           target ~W50': () => [mk('rookie_knight', 20), mk('village_archer', 20), mk('apprentice_cleric', 20)],
-  'Rare + Epic low (4, Lv20)    target Map 2-3': () => [mk('rookie_knight', 20), mk('village_archer', 20), mk('apprentice_cleric', 20), mk('ember_knight', 15)],
+  'Starters (3, Lv1)            target W30-50': () => [mk('rookie_knight'), mk('hedge_mage'), mk('apprentice_cleric')],
+  'Starters (3, Lv20)           target ~W50': () => [mk('rookie_knight', 20), mk('hedge_mage', 20), mk('apprentice_cleric', 20)],
+  'Rare + Epic low (4, Lv20)    target Map 2-3': () => [mk('rookie_knight', 20), mk('hedge_mage', 20), mk('apprentice_cleric', 20), mk('ember_knight', 15)],
   'Epic+ mid (6, Lv35 +3)       target end of Normal (250)': () => [mk('stone_warden', 35, 3), mk('ember_knight', 35, 3), mk('shadow_fang', 35, 3), mk('frost_ranger', 35, 3), mk('storm_weaver', 35, 3), mk('moon_priestess', 35, 3)],
   'Legendary+ (8, Lv60 +8)      target Nightmare (250+)': () => [mk('abyss_knight', 60, 8), mk('dragon_lancer', 60, 8), mk('eclipse_reaper', 60, 8), mk('sun_paladin', 60, 8), mk('tempest_archer', 60, 8), mk('void_empress', 60, 8), mk('celestial_oracle', 60, 8), mk('phoenix_saint', 60, 8)],
 };

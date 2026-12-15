@@ -11,6 +11,26 @@
 // world forward, never back. tilePositionX is rounded to whole pixels so nothing shimmers at x1 / x2 / x3.
 import { MAPS } from '@pwd/game-rules';
 import { createRng } from '@pwd/shared/utils';
+import shadowForestSky from '../../assets/backdrops/layers/shadow_forest_sky.png';
+import shadowForestFar from '../../assets/backdrops/layers/shadow_forest_far.png';
+import shadowForestMid from '../../assets/backdrops/layers/shadow_forest_mid.png';
+import shadowForestGround from '../../assets/backdrops/layers/shadow_forest_ground.png';
+import crystalCaveSky from '../../assets/backdrops/layers/crystal_cave_sky.png';
+import crystalCaveFar from '../../assets/backdrops/layers/crystal_cave_far.png';
+import crystalCaveMid from '../../assets/backdrops/layers/crystal_cave_mid.png';
+import crystalCaveGround from '../../assets/backdrops/layers/crystal_cave_ground.png';
+import lostDesertSky from '../../assets/backdrops/layers/lost_desert_sky.png';
+import lostDesertFar from '../../assets/backdrops/layers/lost_desert_far.png';
+import lostDesertMid from '../../assets/backdrops/layers/lost_desert_mid.png';
+import lostDesertGround from '../../assets/backdrops/layers/lost_desert_ground.png';
+import iceCastleSky from '../../assets/backdrops/layers/ice_castle_sky.png';
+import iceCastleFar from '../../assets/backdrops/layers/ice_castle_far.png';
+import iceCastleMid from '../../assets/backdrops/layers/ice_castle_mid.png';
+import iceCastleGround from '../../assets/backdrops/layers/ice_castle_ground.png';
+import lavaHellSky from '../../assets/backdrops/layers/lava_hell_sky.png';
+import lavaHellFar from '../../assets/backdrops/layers/lava_hell_far.png';
+import lavaHellMid from '../../assets/backdrops/layers/lava_hell_mid.png';
+import lavaHellGround from '../../assets/backdrops/layers/lava_hell_ground.png';
 
 // Scene base size 640 × 240 (8:3), feet line y 150 (Art Design v1 3).
 export const BASE_W = 640;
@@ -23,8 +43,31 @@ const LAYERS = [
   { name: 'mid', y: 0, rate: 0.55 },
   { name: 'ground', y: GROUND_Y, rate: 1 },
 ];
-const FILES = import.meta.glob('../../assets/backdrops/layers/*.png', { eager: true, import: 'default' });
-const urlFor = (id, layer) => FILES[`../../assets/backdrops/layers/${id}_${layer}.png`];
+// Parallax layers per map: assets/backdrops/layers/<mapId>_<layer>.png (add a map here too).
+// Next.js static image imports are { src, width, height }.
+const FILES = {
+  'shadow_forest_sky': shadowForestSky,
+  'shadow_forest_far': shadowForestFar,
+  'shadow_forest_mid': shadowForestMid,
+  'shadow_forest_ground': shadowForestGround,
+  'crystal_cave_sky': crystalCaveSky,
+  'crystal_cave_far': crystalCaveFar,
+  'crystal_cave_mid': crystalCaveMid,
+  'crystal_cave_ground': crystalCaveGround,
+  'lost_desert_sky': lostDesertSky,
+  'lost_desert_far': lostDesertFar,
+  'lost_desert_mid': lostDesertMid,
+  'lost_desert_ground': lostDesertGround,
+  'ice_castle_sky': iceCastleSky,
+  'ice_castle_far': iceCastleFar,
+  'ice_castle_mid': iceCastleMid,
+  'ice_castle_ground': iceCastleGround,
+  'lava_hell_sky': lavaHellSky,
+  'lava_hell_far': lavaHellFar,
+  'lava_hell_mid': lavaHellMid,
+  'lava_hell_ground': lavaHellGround,
+};
+const urlFor = (id, layer) => FILES[`${id}_${layer}`]?.src;
 const layerKey = (id, layer) => `bg:${id}:${layer}`;
 
 /** Queue every map's layers on a scene's loader; call from preload(). */

@@ -4,7 +4,7 @@ import {
   stepWave, waveInputs, waveInfo, skillCdTicks, getHeroDef, CLASS_INFO, heroHomeX, monsterHomeX, getBuff,
 } from '@pwd/game-rules';
 import { createBackdrop, preloadBackdrops, BASE_W, BASE_H, GROUND_Y } from '../backgrounds/backdrop.js';
-import { sheetFor, sheetKey, animKey, preloadHeroSheets, createHeroAnims } from '../sprites/sheets.js';
+import { sheetFor, monsterSheetFor, monsterAnimId, sheetKey, animKey, preloadHeroSheets, createHeroAnims } from '../sprites/sheets.js';
 import { ensureTexture, heroCanvas, heroKey, monsterCanvas, monsterKey } from '../sprites/pixelArt.js';
 
 const FONT = 'Silkscreen, monospace';
@@ -209,7 +209,7 @@ export default class WaveRunScene extends Phaser.Scene {
       const unit = this.makeUnit({
         key: `h${i}`, sprite, texture: sheet ? null : ensureTexture(this, heroKey(h.heroId), () => heroCanvas(h.heroId)), x: xs[i], y, scale,
         side: 'hero', maxHp: h.stats.hp, hp: state[i].hp,
-        extra: { cls: h.class, idx: i, heroId: h.heroId, animated: Boolean(sheet), bodyHeight: sheet ? (sheet.bodyHeight ?? sheet.frameHeight) * scale * sheet.scale : null },
+        extra: { cls: h.class, idx: i, heroId: h.heroId, animId: h.heroId, animated: Boolean(sheet), bodyHeight: sheet ? (sheet.bodyHeight ?? sheet.frameHeight) * scale * sheet.scale : null },
       });
       unit.icons = this.add.text(xs[i], 0, '', { fontSize: '7px' }).setOrigin(0.5, 1).setDepth(901);
       if (unit.hp <= 0) { unit.sprite.setVisible(false); unit.shadow.setVisible(false); unit.dead = true; }
@@ -223,9 +223,19 @@ export default class WaveRunScene extends Phaser.Scene {
     this.monsterSprites = monsters.map((m, i) => {
       const scale = m.kind === 'boss' ? 3.2 : m.kind === 'mini' ? 2.5 : 1.7;
       const y = m.kind === 'normal' ? GROUND_Y + 4 + ((i * 5) % 12) : GROUND_Y + 8;
+      // Hand-drawn sprite sheet when the monster has one, else the procedural sprite.
+      const sheet = monsterSheetFor(m.id);
+      const animId = sheet ? monsterAnimId(m.id) : null;
+      const sprite = sheet
+        ? this.add.sprite(xs[i], y, sheetKey(animId)).setOrigin(0.5, sheet.originY ?? 1).setScale(scale * sheet.scale).setDepth(y).play(animKey(animId, 'idle'))
+        : null;
+      // Nightmare monsters with a sheet are darkened by tint (the procedural ones are drawn dark).
+      const tint = sheet && m.nightmare ? 0x9a6b78 : null;
+      if (tint) sprite.setTint(tint);
       const unit = this.makeUnit({
-        key: `m${i}`, texture: ensureTexture(this, monsterKey(m), () => monsterCanvas(m)), x: xs[i], y, scale,
-        side: 'monster', maxHp: m.hp, hp: m.hp, extra: { kind: m.kind },
+        key: `m${i}`, sprite, texture: sheet ? null : ensureTexture(this, monsterKey(m), () => monsterCanvas(m)), x: xs[i], y, scale,
+        side: 'monster', maxHp: m.hp, hp: m.hp,
+        extra: { kind: m.kind, animId, animated: Boolean(sheet), tint, bodyHeight: sheet ? sheet.bodyHeight * scale * sheet.scale : null },
       });
       unit.sprite.setAlpha(0);
       this.tweens.add({ targets: unit.sprite, alpha: 1, duration: 250 });
@@ -389,7 +399,7 @@ export default class WaveRunScene extends Phaser.Scene {
         } else {
           this.floatText(tgt.sprite.x - 4, this.topY(tgt), `${h.amount}`, h.crit ? '#fde047' : '#ffffff', h.crit ? 11 : 8);
           tgt.sprite.setTintFill(0xffffff);
-          this.time.delayedCall(60 / sf, () => tgt.sprite.clearTint());
+          this.time.delayedCall(60 / sf, () => { tgt.sprite.clearTint(); if (tgt.tint) tgt.sprite.setTint(tgt.tint); });
         }
       }
       if (h.revive) {
@@ -410,7 +420,8 @@ export default class WaveRunScene extends Phaser.Scene {
     u.shadow.setVisible(false);
     u.icons?.setVisible(false);
     if (u.side === 'monster') {
-      this.tweens.add({ targets: u.sprite, alpha: 0, y: u.home.y + 4, duration: 260, onComplete: () => u.sprite.setVisible(false) });
+      if (u.animated) { u.sprite.anims.timeScale = 1; u.sprite.play(animKey(u.animId, 'die')); }
+      this.tweens.add({ targets: u.sprite, alpha: 0, y: u.home.y + (u.animated ? 0 : 4), delay: u.animated ? 500 : 0, duration: 260, onComplete: () => u.sprite.setVisible(false) });
       if (this.quality === 'high') this.burst(u.sprite.x, u.sprite.y - 10, 0xffffff);
       return;
     }
@@ -423,7 +434,7 @@ export default class WaveRunScene extends Phaser.Scene {
     if (u.animated) {
       // Death row of the sheet, then the spirit (GDD 8.3).
       u.sprite.anims.timeScale = 1;
-      u.sprite.play(animKey(u.heroId, 'die'));
+      u.sprite.play(animKey(u.animId, 'die'));
       u.sprite.once('animationcomplete', spiritUp);
       return;
     }
@@ -445,23 +456,25 @@ export default class WaveRunScene extends Phaser.Scene {
     u.sprite.setVisible(true).setAlpha(1).setAngle(0);
     u.shadow.setVisible(true);
     u.icons?.setVisible(true);
-    if (u.animated) u.sprite.play(animKey(u.heroId, 'idle'));
+    if (u.animated) u.sprite.play(animKey(u.animId, 'idle'));
     if (this.quality === 'high') this.burst(u.sprite.x, u.sprite.y - 12, 0xfef08a);
   }
 
   /** Looping animation (idle / walk) unless a one-shot attack is still playing. */
   setLoop(u, name) {
-    const key = animKey(u.heroId, name);
+    // Sheets without a walk row (monsters) idle while they move.
+    if (!this.anims.exists(animKey(u.animId, name))) name = 'idle';
+    const key = animKey(u.animId, name);
     const cur = u.sprite.anims.currentAnim?.key;
     if (cur === key) return;
-    if (cur === animKey(u.heroId, 'attack') && u.sprite.anims.isPlaying) return;
+    if (cur === animKey(u.animId, 'attack') && u.sprite.anims.isPlaying) return;
     u.sprite.anims.timeScale = name === 'walk' ? Math.min(this.speedFactor(), 2) : 1;
     u.sprite.play(key);
   }
 
   playOnce(u, name) {
     if (u.dead) return;
-    u.sprite.play(animKey(u.heroId, name));
+    u.sprite.play(animKey(u.animId, name));
     u.sprite.anims.timeScale = Math.min(this.speedFactor(), 3);
   }
 
