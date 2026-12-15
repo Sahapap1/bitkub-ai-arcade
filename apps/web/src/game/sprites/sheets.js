@@ -47,10 +47,8 @@ const rows = (idle, walk, attack, die) => ({
 
 // 48×48 sheets made by assets/tools/build_sheets.py: rarity effect baked in behind the hero,
 // feet at y 44 (bottom edge 45), body about 30 px tall like the 32 px sheets.
-// Next.js static image imports are { src, width, height }; keep plain URL strings here.
-const src = (img) => img?.src ?? img;
 const fx48 = (url, portrait, columns, anims, extra = {}) => ({
-  url: src(url), portrait: src(portrait), frameWidth: 48, frameHeight: 48, columns, scale: 0.75, originY: 45 / 48, bodyHeight: 30, anims, ...extra,
+  url, portrait, frameWidth: 48, frameHeight: 48, columns, scale: 0.75, originY: 45 / 48, bodyHeight: 30, anims, ...extra,
 });
 
 export const HERO_SHEETS = {

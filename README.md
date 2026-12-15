@@ -7,7 +7,7 @@ Monorepo (npm workspaces):
 
 | Folder | What |
 |---|---|
-| `apps/web` | Next.js 16 (App Router) + React 19 + Tailwind 4 + Phaser 3 client. The game is client-only (`src/app/page.jsx` loads it with `ssr: false`). The battle is the home screen; menus open as windows over it. |
+| `apps/web` | React 19 + Vite + Tailwind 4 + Phaser 3 client. The battle is the home screen; menus open as windows over it. |
 | `apps/api` | Express 5 API. Guest login (JWT). Saves to `apps/api/data/players/*.json` (or MySQL via Prisma). |
 | `packages/game-rules` | Deterministic rules shared by server and client: waves, combat, buffs, rewards, gacha, blacksmith. |
 | `packages/shared` | Constants, validation (zod), helpers. |
@@ -17,8 +17,7 @@ Monorepo (npm workspaces):
 ```bash
 npm install
 npm run dev:api     # http://localhost:4100
-npm run dev:web     # http://localhost:5180 (next dev)
-npm run build:web   # next build
+npm run dev:web     # http://localhost:5180
 npm test            # rules tests
 npm run balance     # how far sample teams reach
 ```

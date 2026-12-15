@@ -1,4 +1,4 @@
-const BASE = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4100';
+const BASE = import.meta.env.VITE_API_URL ?? 'http://localhost:4100';
 const TOKEN_KEY = 'pwd.token';
 
 export const auth = {
