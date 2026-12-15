@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { RARITY_COLOR, RARITY_LABEL, NFT_RARITIES, ITEM_SLOTS } from '@pwd/shared/constants';
 import { getHeroDef, itemName, itemIcon, SLOT_ICON, SLOT_LABEL } from '@pwd/game-rules';
 import { usePlayer } from '../../state/PlayerContext.jsx';
-import { Button, Panel, PixelIcon } from '../../components/ui.jsx';
+import { Button, Panel, PixelIcon, UiIcon } from '../../components/ui.jsx';
 import { heroImage } from '../../game/sprites/pixelArt.js';
 
 const PACKS = [{ gold: 10000, bonus: 0 }, { gold: 55000, bonus: 10 }, { gold: 120000, bonus: 20 }, { gold: 650000, bonus: 30 }];
@@ -50,7 +50,7 @@ export default function MarketWindow({ arg }) {
                 ))}
               </div>
               <div className="flex gap-1.5 flex-wrap justify-center text-[11px]">
-                {tab === 'items' && ITEM_SLOTS.map((s) => <span key={s} className="px-1.5 py-0.5 bg-black/40 text-slate-300">{SLOT_ICON[s]} {SLOT_LABEL[s]}</span>)}
+                {tab === 'items' && ITEM_SLOTS.map((s) => <span key={s} className="px-1.5 py-0.5 bg-black/40 text-slate-300"><UiIcon name={`slot_${s}`} size="1.4em" /> {SLOT_LABEL[s]}</span>)}
                 {NFT_RARITIES.map((r) => <span key={r} className="px-1.5 py-0.5 bg-black/40 font-pixel" style={{ color: RARITY_COLOR[r] }}>{RARITY_LABEL[r]}</span>)}
                 <span className="px-1.5 py-0.5 bg-black/40 text-slate-300">+0 – +10</span>
               </div>

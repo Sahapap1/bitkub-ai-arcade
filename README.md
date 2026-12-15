@@ -47,8 +47,14 @@ Old saves (v1 or main-branch format) are rejected with 401; the client then retu
   `index.css`); Heroes and Bag use larger slots and gaps; Bag has category tabs on row 1 and one row of rarity pills with
   `[All Classes]` (off on armour tabs) and a sort list (Newest / Highest Rarity / Lowest Rarity / Highest Enhance) on
   row 2; Dungeon shows 3 + 2 large map cards.
-- **Not done:** the PixelLab UI/icon asset pack (UI 8.2, Art 9). The PixelLab account balance is $0, so frames and icons
-  are CSS and emoji stand-ins for now.
+- **PixelLab UI art** (UI 8.2, Art 9), made with the PixelLab MCP and stored in `apps/web/src/assets/ui/`:
+  - `panel.png` (9-slice stone + brass window/panel, `.pl-panel`) and `plaque.png` (button rail, `.px-btn` / `.btn-3d`),
+    cut from the generated kit `kit_source.png`.
+  - `frames/<map>.png`: 6 outer frames (5 maps + Nightmare), cropped and centre-cleared from `source/frame_*.png`,
+    drawn as a 9-slice overlay (`.map-frame-art`).
+  - `icons/*.png`: 37 icons at 32×32 (menus, shop, 5 gear slots, 6 classes, 5 farm focuses, 5 maps, skull, spirit, team
+    wiped, boss crown, mini-boss, lock, pending, NFT, gold, gear), used through `UiIcon` / `ClassIcon` and `PixelIcon`.
+  - Item icons per kind are still emoji.
 
 ## What v5.2 changed (done)
 

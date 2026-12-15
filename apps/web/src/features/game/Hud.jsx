@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { STAGES_PER_RUN, GAME_SPEED, RARITY_COLOR, RARITY_LABEL, ITEM_SLOTS, RARITIES, MINI_BOSS_STAGE, BOSS_STAGE } from '@pwd/shared/constants';
 import { formatNumber } from '@pwd/shared/utils';
 import { getHeroDef, itemName, itemIcon, CLASS_INFO, MAPS, SLOT_ICON, SLOT_LABEL } from '@pwd/game-rules';
-import { PixelIcon, MENUS, CLASS_ICON } from '../../components/ui.jsx';
+import { PixelIcon, MENUS, ClassIcon, UiIcon } from '../../components/ui.jsx';
 import { heroImage } from '../../game/sprites/pixelArt.js';
 
 export const short = (n) => (n >= 1e6 ? `${+(n / 1e6).toFixed(n >= 1e7 ? 0 : 1)}M` : n >= 1e4 ? `${+(n / 1e3).toFixed(1)}K` : formatNumber(n));
@@ -34,18 +34,18 @@ export function StagePanel({ hud, player }) {
   const map = MAPS[mapIndex];
   return (
     <div className="flex flex-col gap-2">
-      <div className="px-panel flex flex-col items-center justify-center py-2" style={nightmare ? { borderColor: '#dc2626' } : undefined}>
+      <div className={`pl-panel flex flex-col items-center justify-center py-1 ${nightmare ? 'hue-rotate-[320deg]' : ''}`}>
         <span className="font-pixel text-[clamp(11px,1vw,16px)] text-slate-400">STAGE</span>
         <span key={stage} className="font-pixel text-[clamp(28px,2.6vw,48px)] leading-none text-white animate-pop">
           {stage}<span className="text-slate-400 text-[0.55em]">/{STAGES_PER_RUN}</span>
         </span>
       </div>
       <div className="flex flex-col gap-1.5 px-1 text-[clamp(11px,0.85vw,14px)]">
-        <span className="text-slate-100 font-pixel">{map.icon} {map.name}</span>
+        <span className="text-slate-100 font-pixel inline-flex items-center gap-1.5"><UiIcon name={`map_${map.id}`} size="1.6em" />{map.name}</span>
         <span className={`self-start font-pixel px-1.5 py-0.5 ${nightmare ? 'bg-rose-700 text-white' : 'bg-emerald-800 text-emerald-100'}`}>{nightmare ? '💀 Nightmare' : 'Normal'}</span>
-        <span className="text-amber-200">🎯 Farm: {map.farmLabel}</span>
-        {local?.isMiniBoss && <span className="font-pixel text-orange-400 animate-pulse">⚔ MINI-BOSS!</span>}
-        {local?.isMapBoss && <span className="font-pixel text-rose-400 animate-pulse">💀 BOSS!</span>}
+        <span className="text-amber-200 inline-flex items-center gap-1.5"><UiIcon name={`farm_${map.farm}`} size="1.6em" />Farm: {map.farmLabel}</span>
+        {local?.isMiniBoss && <span className="font-pixel text-orange-400 animate-pulse inline-flex items-center gap-1"><UiIcon name="mini_boss" size="1.6em" />MINI-BOSS!</span>}
+        {local?.isMapBoss && <span className="font-pixel text-rose-400 animate-pulse inline-flex items-center gap-1"><UiIcon name="boss_crown" size="1.6em" />BOSS!</span>}
         <span className="text-slate-400 text-[0.9em]" title="Game speed is locked at 1.5x">⏱ {GAME_SPEED}x (Locked)</span>
       </div>
     </div>
@@ -75,21 +75,21 @@ export function StageTracker({ hud, player }) {
   const alive = local ? local.heroes.filter((h) => h.hp > 0).length : total;
   const dead = total - alive;
   return (
-    <div className="px-panel shrink-0 px-3 pt-1.5 pb-2 flex flex-col gap-1.5" style={{ backgroundColor: '#14121f' }}>
+    <div className="pl-panel shrink-0 px-2 pt-0.5 pb-1 flex flex-col gap-1.5">
       <div className="flex items-center gap-3 font-pixel text-[clamp(11px,0.85vw,16px)] leading-none">
-        <span className="text-white">{map.icon} {map.name}</span>
+        <span className="text-white inline-flex items-center gap-1.5"><UiIcon name={`map_${map.id}`} size="1.6em" />{map.name}</span>
         <span className={`px-1.5 py-0.5 ${nightmare ? 'bg-rose-700 text-white' : 'bg-emerald-800 text-emerald-100'}`}>{nightmare ? '💀 Nightmare' : 'Normal'}</span>
-        <span className="text-amber-300" title="What this map drops">{map.farmIcon} {map.farmLabel}</span>
+        <span className="text-amber-300 inline-flex items-center gap-1.5" title="What this map drops"><UiIcon name={`farm_${map.farm}`} size="1.6em" />{map.farmLabel}</span>
         <div className="flex-1" />
         <span className="text-slate-200" title="Heroes alive / in the Run">👥 {alive}/{total}</span>
-        <span className={dead > 0 ? 'text-rose-400' : 'text-slate-400'} title="Fallen heroes this Run">💀 {dead}</span>
+        <span className={`inline-flex items-center gap-1 ${dead > 0 ? 'text-rose-400' : 'text-slate-400'}`} title="Fallen heroes this Run"><UiIcon name="death_skull" size="1.5em" style={dead > 0 ? undefined : { opacity: 0.6 }} />{dead}</span>
       </div>
       <div className="flex items-center px-2" aria-label={`Stage ${stage} of ${STAGES_PER_RUN}`}>
         {Array.from({ length: STAGES_PER_RUN }, (_, i) => {
           const n = i + 1;
           const cleared = n < stage;
           const current = n === stage;
-          const special = n === MINI_BOSS_STAGE ? '⚔' : n === BOSS_STAGE ? '💀' : null;
+          const special = n === MINI_BOSS_STAGE ? <UiIcon name="mini_boss" size="1.5em" /> : n === BOSS_STAGE ? <UiIcon name="boss_crown" size="1.5em" /> : null;
           return (
             <div key={n} className="contents">
               {i > 0 && <div className="flex-1 h-[3px] border-y border-black" style={{ background: cleared || current ? '#d4a238' : '#3b3340' }} />}
@@ -134,7 +134,7 @@ export function FarmSummary({ summary }) {
   const shown = summary.items.slice(0, 8);
   return (
     <div key={summary.key} className="absolute top-3 left-1/2 -translate-x-1/2 z-[12] pointer-events-none animate-summary">
-      <div className="px-panel px-5 py-2.5 text-center" style={{ borderColor: color, boxShadow: `0 0 18px ${color}66` }}>
+      <div className="pl-panel px-4 py-1.5 text-center" style={{ boxShadow: `0 0 18px ${color}66` }}>
         <div className="font-pixel text-[clamp(13px,1.1vw,18px)]" style={{ color }}>
           {cleared ? `🏆 ${map.name} (${mode}) Stage 10 Cleared!` : summary.reason === 'wiped' ? `💀 Team Wiped at Stage ${summary.stage}!` : `🗺 ${map.name} Stage ${summary.stage}`}
           <span className="text-slate-200">  →  Stage 1</span>
@@ -145,7 +145,7 @@ export function FarmSummary({ summary }) {
           <span className="text-slate-200">🎒 Items Dropped: x{summary.items.length}</span>
           {shown.length > 0 && (
             <span className="flex gap-0.5">
-              {shown.map((it, i) => <span key={i} title={RARITY_LABEL[it.rarity]} className="px-0.5 border" style={{ borderColor: RARITY_COLOR[it.rarity] }}>{SLOT_ICON[it.slot]}</span>)}
+              {shown.map((it, i) => <span key={i} title={RARITY_LABEL[it.rarity]} className="px-0.5 border" style={{ borderColor: RARITY_COLOR[it.rarity] }}><UiIcon name={`slot_${it.slot}`} size="1.2em" /></span>)}
             </span>
           )}
           {summary.items.length > 0 && <span style={{ color: RARITY_COLOR[bestRarity(summary.items)] }}>★ {RARITY_LABEL[bestRarity(summary.items)]}</span>}
@@ -162,7 +162,7 @@ export function ShopButton({ onClick, active, disabled }) {
     <button type="button" onClick={onClick} disabled={disabled} title={disabled ? 'Assign at least 1 hero to your team first' : undefined}
       className={`hov btn-3d shop-sparkle relative w-full h-[clamp(120px,18.5vh,200px)] flex flex-col items-center justify-center gap-1 text-white disabled:opacity-50 disabled:grayscale disabled:cursor-not-allowed ${active ? 'outline-2 outline-amber-300' : ''}`}
       style={{ background: shop.bg }}>
-      <span className="text-[clamp(26px,2.4vw,44px)]">🃏</span>
+      <UiIcon name="menu_shop" size="clamp(40px,3.4vw,64px)" />
       <span className="font-pixel text-[clamp(16px,1.5vw,26px)] drop-shadow-[2px_2px_0_#000]">✨ SHOP</span>
       <span className="text-[clamp(11px,0.9vw,15px)] text-violet-200">Summon Hero</span>
     </button>
@@ -218,12 +218,12 @@ function HeroCard({ card, hero, items, onClick }) {
         <img src={heroImage(card.heroId)} alt="" className="pixelated h-full max-h-full object-contain" draggable={false} />
         <span className="absolute top-0.5 left-1 font-pixel text-[clamp(9px,0.65vw,12px)] px-1" style={{ background: color, color: '#0d0b10', textShadow: 'none' }}>{RARITY_LABEL[def.rarity]}</span>
         <span className="absolute top-0.5 right-1 font-pixel text-[clamp(9px,0.65vw,12px)] text-white">Lv {card.level ?? hero?.level}</span>
-        {hero?.pending && <span className="absolute bottom-0.5 right-1 text-[clamp(10px,0.8vw,15px)]" title="Changes wait for the next Run">⏳</span>}
+        {hero?.pending && <span className="absolute bottom-0.5 right-1" title="Changes wait for the next Run"><UiIcon name="pending" size="clamp(14px,1.1vw,20px)" /></span>}
       </div>
       <div className={`font-pixel text-[clamp(11px,0.8vw,15px)] text-white truncate ${dead ? 'opacity-60' : ''}`}>
         {def.name}{(card.plus ?? 0) > 0 && <span className="text-amber-300"> +{card.plus}</span>}
       </div>
-      <div className="text-[clamp(11px,0.78vw,15px)] text-slate-300 truncate">{CLASS_ICON[def.class]} {CLASS_INFO[def.class].label}</div>
+      <div className="text-[clamp(11px,0.78vw,15px)] text-slate-300 truncate flex items-center gap-1"><ClassIcon cls={def.class} size="1.35em" />{CLASS_INFO[def.class].label}</div>
       <div className="relative h-[clamp(12px,1.1vh,16px)] bg-black/80 border-2 border-black" title="HP">
         <div className={`h-full ${hpPct < 0.3 && !dead ? 'animate-blink-red' : ''}`} style={{ width: `${hpPct * 100}%`, background: hpPct < 0.3 ? undefined : '#38b764', boxShadow: 'inset 0 2px 0 #ffffff40' }} />
         <span className="absolute inset-0 flex items-center justify-between px-1 font-pixel text-[clamp(8px,0.55vw,11px)] text-white">
@@ -239,7 +239,7 @@ function HeroCard({ card, hero, items, onClick }) {
       {card.revived && <span className="absolute -top-2 left-1 font-pixel text-[9px] bg-amber-300 text-black px-1 animate-pulse">REVIVE!</span>}
       {dead && (
         <span className="absolute inset-0 flex flex-col items-center justify-center gap-1 pointer-events-none bg-black/35">
-          <span className="text-[clamp(28px,2.4vw,44px)] leading-none">💀</span>
+          <UiIcon name="death_skull" size="clamp(32px,2.6vw,48px)" />
           <span className="dead-stamp font-pixel text-[clamp(13px,1vw,20px)] text-rose-400 border-2 border-rose-500 px-1.5 bg-black/70">DEAD</span>
         </span>
       )}

@@ -3,7 +3,7 @@ import { RARITY_COLOR } from '@pwd/shared/constants';
 import { MAPS } from '@pwd/game-rules';
 import { usePlayer } from '../../state/PlayerContext.jsx';
 import { api } from '../../services/api.js';
-import { Button, Panel, PixelIcon } from '../../components/ui.jsx';
+import { Button, Panel, PixelIcon, UiIcon } from '../../components/ui.jsx';
 import { monsterImage } from '../../game/sprites/pixelArt.js';
 
 const hex = (c, a = '') => `#${c.toString(16).padStart(6, '0')}${a}`;
@@ -49,13 +49,13 @@ export default function DungeonWindow({ close }) {
               className={`px-panel p-[clamp(12px,1vw,20px)] flex flex-col gap-2 w-[clamp(250px,18.75vw,360px)] basis-[calc((100%-2*clamp(14px,1.25vw,24px))/3.05)] max-w-[360px] min-h-[clamp(200px,22vh,300px)] ${farming ? 'border-amber-300!' : ''} ${open ? '' : 'brightness-75'}`}
               style={{ backgroundColor: '#17142a', backgroundImage: `linear-gradient(180deg, ${hex(m.sky[0], nightmare ? '55' : 'aa')}, #17142a 70%)` }}>
               <div className="flex items-center gap-2">
-                <span className="text-[clamp(32px,2.5vw,48px)] leading-none">{m.icon}</span>
+                <UiIcon name={`map_${m.id}`} size="clamp(40px,3.3vw,64px)" />
                 <div className="min-w-0">
                   <div className="font-pixel text-[10px] text-slate-300">MAP {i + 1}</div>
                   <div className="font-pixel text-[clamp(16px,1.25vw,24px)] text-white truncate">{m.name}</div>
                 </div>
               </div>
-              <div className="text-sm text-amber-200 bg-black/40 px-2 py-1.5 flex items-center gap-2"><span className="text-[clamp(22px,1.8vw,34px)] leading-none">{m.farmIcon}</span>{m.farmText}</div>
+              <div className="text-sm text-amber-200 bg-black/40 px-2 py-1.5 flex items-center gap-2"><UiIcon name={`farm_${m.farm}`} size="clamp(32px,2.5vw,48px)" />{m.farmText}</div>
               <div className="flex items-end gap-1 justify-center flex-wrap min-h-[44px]">
                 {monsters.map((d) => (
                   <img key={d.id + d.kind} src={monsterImage(d)} alt={d.name} title={`${d.name}${d.kind === 'boss' ? ' (Stage 10 Boss)' : d.kind === 'mini' ? ' (Stage 8 Mini-Boss)' : ''}`} className="pixelated"

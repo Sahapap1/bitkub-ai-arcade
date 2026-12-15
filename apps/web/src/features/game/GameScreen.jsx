@@ -19,8 +19,6 @@ import MarketWindow from '../market/MarketPage.jsx';
 
 const WINDOWS = { heroes: HeroesWindow, bag: BagWindow, dungeon: DungeonWindow, blacksmith: BlacksmithWindow, shop: ShopWindow, market: MarketWindow };
 const SEEN_NM = 'pwd.seenNightmare';
-// Corner ornaments of the map frames (UI v5.3 1.3): vines, crystals, sun relief, icicles, magma.
-const FRAME_CORNER = { shadow_forest: '🌿', crystal_cave: '💎', lost_desert: '☀', ice_castle: '❄', lava_hell: '🔥' };
 const itemScore = (it) => Object.entries(itemStats(it)).reduce((s, [k, v]) => s + v * ({ hp: 0.1, crit: 2, critRes: 1.5, eva: 4 }[k] ?? 1), 0);
 
 /** Heroes badge: a new hero, or a new item better than what a team hero wears (UI 2.3). */
@@ -157,13 +155,10 @@ export default function GameScreen() {
   const frameMap = MAPS[liveHud?.mapIndex ?? player.run?.mapIndex ?? player.map.index];
   const frameNm = liveHud?.nightmare ?? player.run?.nightmare ?? player.map.nightmare;
   const frameTheme = frameNm ? 'nightmare' : frameMap.id;
-  const corner = frameNm ? '💀' : FRAME_CORNER[frameMap.id];
 
   return (
     <div className="map-frame relative h-full w-full overflow-hidden bg-ink flex flex-col" data-theme={frameTheme}>
-      {['top-0 left-0', 'top-0 right-0', 'bottom-0 left-0', 'bottom-0 right-0'].map((pos) => (
-        <span key={pos} className={`frame-corner ${pos}`} aria-hidden="true">{corner}</span>
-      ))}
+      <div className="map-frame-art" aria-hidden="true" />
       <TopBar player={player} gold={gold} onProfile={() => setModal('profile')} onGold={() => open('market', { tab: 'topup' })} onSettings={() => setModal('settings')} />
       <div className="flex-1 min-h-0 flex">
         <LeftPanel open={win?.id} badges={badges} onOpen={open} locked={teamEmpty} />

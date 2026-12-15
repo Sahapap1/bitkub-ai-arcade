@@ -38,17 +38,37 @@ canvas, .pixelated { image-rendering: pixelated; image-rendering: crisp-edges; }
   border: 3px solid var(--color-stone);
   box-shadow: inset 0 0 0 2px var(--color-frame), inset 2px 2px 0 2px #ffffff10, 0 0 0 2px var(--color-frame), 3px 3px 0 2px #000;
 }
+/*
+ * PixelLab 9-slice panel (UI v5.3 8.2): stone frame with brass corners, from the PixelLab UI kit
+ * (assets/ui/kit_source.png → panel.png). 1:1 pixels; ×2 on 1920-wide screens like the rest of the art.
+ * Used by windows and large panels. Cards that need a rarity-coloured edge keep .px-panel.
+ */
+.pl-panel {
+  border-style: solid;
+  border-width: 11px;
+  border-image: url('./assets/ui/panel.png') 11 fill / 11px stretch;
+  background: none;
+  image-rendering: pixelated;
+  filter: drop-shadow(2px 2px 0 #000);
+}
+@media (min-width: 1800px) { .pl-panel { border-width: 22px; border-image-width: 22px; } }
+
 /* Buttons: dark category fill recessed in a stone-and-brass edge (UI v5.3 1.2). */
+/* Button edge = the PixelLab stone rail with brass rivets (assets/ui/plaque.png); the category colour fills the middle. */
 .px-btn {
   font-family: var(--font-pixel);
-  border: 2px solid var(--color-frame);
-  box-shadow: inset 0 0 0 2px #d4a23866, inset -3px -3px 0 2px #0005, inset 3px 3px 0 2px #fff2, 2px 2px 0 #000;
+  border-style: solid;
+  border-width: 5px 6px;
+  border-image: url('./assets/ui/plaque.png') 5 6 / 5px 6px stretch;
+  background-clip: padding-box;
+  image-rendering: pixelated;
+  box-shadow: inset -2px -2px 0 #0005, inset 2px 2px 0 #fff2, 2px 2px 0 #000;
   text-shadow: 1px 1px 0 #000;
   transition: transform 80ms, filter 80ms;
 }
-.px-btn:not(:disabled):hover { filter: brightness(1.15); transform: translateY(-2px); box-shadow: inset 0 0 0 2px var(--color-brass-hi), inset -3px -3px 0 2px #0005, inset 3px 3px 0 2px #fff2, 0 0 6px #ffe07d88, 2px 4px 0 #000; }
-.px-btn:not(:disabled):active { filter: brightness(0.9); transform: translateY(2px); box-shadow: inset 0 0 0 2px #d4a23866, inset 3px 3px 0 2px #0006, 0 0 0 #000; }
-.px-btn:disabled { filter: grayscale(0.5) brightness(0.6); box-shadow: inset 0 0 0 2px #5c526366; cursor: not-allowed; }
+.px-btn:not(:disabled):hover { filter: brightness(1.15); transform: translateY(-2px); box-shadow: inset 0 0 0 1px var(--color-brass-hi), inset -2px -2px 0 #0005, inset 2px 2px 0 #fff2, 0 0 6px #ffe07d88, 2px 4px 0 #000; }
+.px-btn:not(:disabled):active { filter: brightness(0.9); transform: translateY(2px); box-shadow: inset 2px 2px 0 #0006; }
+.px-btn:disabled { filter: grayscale(0.6) brightness(0.6); cursor: not-allowed; }
 
 .scroll-thin { scrollbar-width: thin; scrollbar-color: #5c5263 transparent; }
 select { font-family: var(--font-sans); }
@@ -79,19 +99,16 @@ select { font-family: var(--font-sans); }
 .hov:not(:disabled):hover { filter: brightness(1.15); transform: translateY(-2px); box-shadow: 0 0 0 2px var(--color-brass-hi), 0 0 8px #ffe07d88, 2px 4px 0 #000; }
 .hov:not(:disabled):active { filter: brightness(0.9); transform: translateY(2px); box-shadow: 0 0 0 2px var(--color-brass); }
 .hov:disabled { filter: grayscale(1) opacity(0.5); cursor: not-allowed; }
-/* Big menu buttons: stone edge + brass inner trim + rivets (UI v5.3 1.2). */
+/* Big menu buttons: the PixelLab stone rail at ×2 around the dark category colour (UI v5.3 1.2). */
 .btn-3d {
-  border: 3px solid var(--color-stone);
-  outline: 2px solid var(--color-frame);
-  box-shadow: inset 0 0 0 2px #d4a238aa, inset -4px -4px 0 2px #0005, inset 4px 4px 0 2px #fff2, 3px 3px 0 2px #000;
-  background-image:
-    linear-gradient(var(--color-brass-hi), var(--color-brass-hi)), linear-gradient(var(--color-brass-hi), var(--color-brass-hi)),
-    linear-gradient(var(--color-brass-hi), var(--color-brass-hi)), linear-gradient(var(--color-brass-hi), var(--color-brass-hi));
-  background-size: 4px 4px;
-  background-position: 1px 1px, right 1px top 1px, left 1px bottom 1px, right 1px bottom 1px;
-  background-repeat: no-repeat;
+  border-style: solid;
+  border-width: 10px 12px;
+  border-image: url('./assets/ui/plaque.png') 5 6 / 10px 12px stretch;
+  background-clip: padding-box;
+  image-rendering: pixelated;
+  box-shadow: inset -3px -3px 0 #0005, inset 3px 3px 0 #fff2, 3px 3px 0 #000;
 }
-.btn-3d.is-open { filter: brightness(1.25); box-shadow: 0 0 0 2px var(--color-brass-hi), inset 0 0 0 2px var(--color-brass-hi), inset 3px 3px 0 2px #0005; }
+.btn-3d.is-open { filter: brightness(1.25); box-shadow: 0 0 0 2px var(--color-brass-hi), inset 0 0 0 2px var(--color-brass-hi), inset 3px 3px 0 #0005; }
 /* Shop: a light runs around the edge on hover (UI 2.5). */
 .shop-sparkle { overflow: hidden; }
 .shop-sparkle::after { content: ''; position: absolute; inset: -40%; background: conic-gradient(from 0deg, transparent 0 80%, #f5d0fe 88%, transparent 96%); opacity: 0; pointer-events: none; }
@@ -100,27 +117,22 @@ select { font-family: var(--font-sans); }
 .battle-box { border: 3px solid var(--color-stone); box-shadow: 0 0 0 2px var(--color-frame), inset 0 0 0 1px #000, 3px 3px 0 2px #000; }
 
 /*
- * Map-themed outer game frame (UI v5.3 1.3): an ornate pixel border around the whole game that follows the
- * active map and mode. --f1/--f2 = stone blocks, --f3 = trim, --f4 = glow. Corner ornaments are spans in GameScreen.
+ * Map-themed outer game frame (UI v5.3 1.3): PixelLab border art per map and for Nightmare
+ * (assets/ui/frames/*.png), drawn as a 9-slice overlay on top of the game edges. The game itself is inset by
+ * --frame-in so only the corner ornaments overlap it. Slices are in source pixels.
  */
-.map-frame {
-  --f1: #3b3340; --f2: #5c5263; --f3: #d4a238; --f4: transparent;
-  border: 10px solid var(--f1);
-  border-image: repeating-linear-gradient(90deg, var(--f2) 0 18px, var(--f1) 18px 20px, var(--f2) 20px 30px, var(--f1) 30px 32px) 10;
-  box-shadow: inset 0 0 0 2px var(--f3), inset 0 0 0 4px #000, inset 0 0 18px var(--f4);
-  transition: --f1 600ms;
+.map-frame { --frame-in: 12px; padding: var(--frame-in); background: #0d0b10; }
+.map-frame-art {
+  position: absolute; inset: 0; z-index: 80; pointer-events: none;
+  border-style: solid; border-width: 28px; image-rendering: pixelated;
+  border-image-source: var(--frame-img); border-image-slice: var(--frame-slice); border-image-width: 28px; border-image-repeat: round;
 }
-.map-frame[data-theme='shadow_forest'] { --f1: #1f3a24; --f2: #3f5a3a; --f3: #c9a43a; --f4: #4ade8022; }
-.map-frame[data-theme='crystal_cave'] { --f1: #1d1a33; --f2: #36305a; --f3: #a78bfa; --f4: #22d3ee33; }
-.map-frame[data-theme='lost_desert'] { --f1: #7a5a2e; --f2: #b08446; --f3: #ffd75e; --f4: #f59e0b22; }
-.map-frame[data-theme='ice_castle'] { --f1: #51657e; --f2: #8fa7c0; --f3: #e5f0ff; --f4: #bae6fd33; }
-.map-frame[data-theme='lava_hell'] { --f1: #1a1012; --f2: #3a1e1c; --f3: #ff6a2a; --f4: #ef444433; }
-.map-frame[data-theme='nightmare'] { --f1: #1a0508; --f2: #3d0a12; --f3: #dc2626; --f4: #7f1d1d66; }
-.frame-corner {
-  position: absolute; z-index: 80; width: 30px; height: 30px; display: flex; align-items: center; justify-content: center;
-  font-size: 17px; line-height: 1; pointer-events: none;
-  background: var(--f1); border: 2px solid var(--f3); box-shadow: inset 0 0 0 2px #000, 0 0 0 2px #000, 0 0 10px var(--f4);
-}
+.map-frame[data-theme='shadow_forest'] { --frame-img: url('./assets/ui/frames/shadow_forest.png'); --frame-slice: 26; background: #16241a; }
+.map-frame[data-theme='crystal_cave'] { --frame-img: url('./assets/ui/frames/crystal_cave.png'); --frame-slice: 20; background: #15142a; }
+.map-frame[data-theme='lost_desert'] { --frame-img: url('./assets/ui/frames/lost_desert.png'); --frame-slice: 34; background: #3a2a14; }
+.map-frame[data-theme='ice_castle'] { --frame-img: url('./assets/ui/frames/ice_castle.png'); --frame-slice: 16; background: #1c2a3a; }
+.map-frame[data-theme='lava_hell'] { --frame-img: url('./assets/ui/frames/lava_hell.png'); --frame-slice: 24; background: #1a0f0f; }
+.map-frame[data-theme='nightmare'] { --frame-img: url('./assets/ui/frames/nightmare.png'); --frame-slice: 26; background: #14050a; }
 
 /*
  * Menu windows (UI v5.3 3): enlarged readable text. The windows were written with small fixed sizes; inside a

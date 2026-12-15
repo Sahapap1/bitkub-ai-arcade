@@ -51,7 +51,7 @@ description: How to run, change and ship Pixel Wave Dungeon (this repo). Read it
 | `apps/web/src/game/backgrounds/backdrop.js` | 4-layer parallax (`assets/backdrops/layers`, source in `art/backdrops-parallax`) |
 | `apps/web/src/features/game/` | `GameScreen.jsx` (layout, heartbeat, summary, menu lock) · `Hud.jsx` (Top bar, Stage box, hero cards, left panel) |
 | `apps/web/src/features/*` | One window per menu: heroes (+ `GearPanel`), bag, dungeon, blacksmith, market, shop |
-| `apps/web/src/components/ui.jsx` | Buttons, `Window`, `Confirm`, `MENUS` (menu colours), `CLASS_ICON` |
+| `apps/web/src/components/ui.jsx` | Buttons, `Window`, `Confirm`, `MENUS` (menu colours), `ClassIcon`; `UiIcon.jsx` = PixelLab icons |
 | `apps/web/src/index.css` | JRPG theme: `.px-panel`, `.px-btn`, `.btn-3d`, `.map-frame[data-theme]`, `.menu-body` text minimums, tracker |
 
 ## Architecture rules (do not break)
@@ -126,8 +126,10 @@ npm run balance
 ## Open items (not done yet)
 
 - Art: separate sun/moon (`<area>_sun.png`) and 16/24 px item icons per slot and rarity (items still use emoji).
-- PixelLab UI pack (UI v5.3 8.2 / Art v1.4 9): map frames, 9-slice panels, tracker nodes, class/menu/farm/death icons.
-  The PixelLab MCP is set up, but the account balance was $0 on 2026-12-15, so v5.3 uses CSS + emoji stand-ins.
+- PixelLab UI pack is in `apps/web/src/assets/ui` (panel/plaque 9-slices, 6 frames, 37 icons). Still missing: item icons per
+  kind and rarity, gauge art, rarity-tinted card frames (cards keep the CSS `.px-panel` so the rarity edge colour works).
+  PixelLab works through the MCP in this project (`claude mcp add pixellab …`, local scope); `get_balance` shows $0 but
+  generations are charged to the subscription. A UI kit costs 10 generations, 64 icons at 32 px cost 10.
 - Menu text is lifted by CSS (`.menu-body`), not rewritten per window; at 1600 px wide the Bag/Heroes filter rows are tight.
 - Market, top-up, wallet, Bag expansion: Phase 3 preview only (no payments exist in code).
 - GDD open decisions: starter heroes, guest vs wallet login, crypto currency, mid-run level-ups, final Nightmare curve.

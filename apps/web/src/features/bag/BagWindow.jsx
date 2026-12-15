@@ -3,7 +3,7 @@ import { RARITIES, RARITY_COLOR, RARITY_LABEL, CLASSES, ITEM_SLOTS } from '@pwd/
 import { itemName, itemIcon, itemStats, getHeroDef, CLASS_INFO, classesForWeapon, SLOT_LABEL, SLOT_ICON, canUseWeapon } from '@pwd/game-rules';
 import { usePlayer } from '../../state/PlayerContext.jsx';
 import { api } from '../../services/api.js';
-import { Button, Panel, Modal, RarityTag, Confirm } from '../../components/ui.jsx';
+import { Button, Panel, Modal, RarityTag, Confirm, UiIcon } from '../../components/ui.jsx';
 import { statText } from '../heroes/GearPanel.jsx';
 
 /**
@@ -69,7 +69,7 @@ export default function BagWindow({ open }) {
         <Panel className="flex-1 min-w-0 flex flex-col p-[clamp(10px,1vw,20px)]">
           {/* Row 1: 6 category tabs (UI v5.3 5). */}
           <div className="flex gap-[clamp(6px,0.6vw,12px)] mb-2.5 flex-wrap items-center">
-            {['all', ...ITEM_SLOTS].map((t) => <Button key={t} color={tab === t ? 'leather' : 'dark'} onClick={() => setTab(t)}>{t === 'all' ? 'All' : `${SLOT_ICON[t]} ${SLOT_LABEL[t]}`}</Button>)}
+            {['all', ...ITEM_SLOTS].map((t) => <Button key={t} color={tab === t ? 'leather' : 'dark'} onClick={() => setTab(t)}>{t === 'all' ? 'All' : <span className="inline-flex items-center gap-1.5"><UiIcon name={`slot_${t}`} size="1.5em" />{SLOT_LABEL[t]}</span>}</Button>)}
           </div>
           {/* Row 2: one row of rarity pills + [All Classes ▾] and [Newest ▾] pinned right. */}
           <div className="flex gap-[clamp(4px,0.5vw,10px)] mb-3 items-center">
@@ -114,7 +114,7 @@ export default function BagWindow({ open }) {
           {item ? (
             <>
               <div className="text-lg" style={{ color: RARITY_COLOR[item.rarity] }}>{itemIcon(item)} {itemName(item)} {item.plus > 0 && <span className="font-pixel text-amber-300">+{item.plus}</span>}</div>
-              <div className="flex gap-1.5 items-center"><RarityTag rarity={item.rarity} />{item.nft && <span className="font-pixel text-[10px] px-1.5 py-0.5 bg-cyan-500 text-cyan-950">NFT</span>}<span className="text-xs text-slate-300">{SLOT_ICON[item.slot]} {SLOT_LABEL[item.slot]}</span></div>
+              <div className="flex gap-1.5 items-center"><RarityTag rarity={item.rarity} />{item.nft && <span className="font-pixel text-[10px] px-1.5 py-0.5 bg-cyan-500 text-cyan-950">NFT</span>}<span className="text-xs text-slate-300"><UiIcon name={`slot_${item.slot}`} size="1.4em" /> {SLOT_LABEL[item.slot]}</span></div>
               <div className="text-sm font-pixel text-emerald-300">{statText(itemStats(item))}</div>
               {item.slot === 'weapon'
                 ? <div className="text-xs text-slate-300">Usable by: {classesForWeapon(item.kind).map((c) => CLASS_INFO[c].label).join(', ')}</div>

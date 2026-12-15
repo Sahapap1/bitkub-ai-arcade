@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { RARITIES, RARITY_COLOR, RARITY_LABEL, ITEM_SLOTS } from '@pwd/shared/constants';
 import { getHeroDef, itemName, itemIcon, itemStats, canUseWeapon, WEAPON_KINDS, heroStats, SLOT_LABEL, SLOT_ICON } from '@pwd/game-rules';
 import { api } from '../../services/api.js';
-import { Button, Panel, Confirm } from '../../components/ui.jsx';
+import { Button, Panel, Confirm, UiIcon } from '../../components/ui.jsx';
 import { heroImage } from '../../game/sprites/pixelArt.js';
 
 const STAT_NAME = { hp: 'HP', atk: 'ATK', def: 'DEF', spd: 'SPD', crit: 'CRIT', critRes: 'CRIT RES', eva: 'EVA' };
@@ -49,7 +49,7 @@ export default function GearPanel({ player, act, hero, initialSlot, onBack }) {
           return (
             <div key={s} className={`flex items-center gap-1 p-2 bg-black/40 border-2 ${slot === s ? 'border-amber-300' : 'border-line'}`}>
               <button type="button" onClick={() => setSlot(s)} className="flex-1 text-left">
-                <div className="font-pixel text-[10px] text-slate-400">{SLOT_ICON[s]} {SLOT_LABEL[s]}</div>
+                <div className="font-pixel text-[10px] text-slate-400"><UiIcon name={`slot_${s}`} size="1.4em" /> {SLOT_LABEL[s]}</div>
                 {it ? <div className="text-xs" style={{ color: RARITY_COLOR[it.rarity] }}>{itemIcon(it)} {itemName(it)} {it.plus > 0 && `+${it.plus}`}</div> : <div className="text-xs text-slate-600">— Empty —</div>}
               </button>
               {it && <Button size="sm" color="dark" title="Unequip to Bag" onClick={() => act(() => api.equip(hero.uid, s, null))}>✕</Button>}
@@ -74,7 +74,7 @@ export default function GearPanel({ player, act, hero, initialSlot, onBack }) {
       <Panel className="flex-1 p-2 flex flex-col min-h-0">
         <div className="flex gap-1 mb-2 items-center flex-wrap">
           <span className="text-xs text-slate-400 mr-1">Item picker</span>
-          {ITEM_SLOTS.map((s) => <Button key={s} size="sm" color={slot === s ? 'blue' : 'dark'} onClick={() => setSlot(s)}>{SLOT_ICON[s]} {SLOT_LABEL[s]}</Button>)}
+          {ITEM_SLOTS.map((s) => <Button key={s} size="sm" color={slot === s ? 'blue' : 'dark'} onClick={() => setSlot(s)}><UiIcon name={`slot_${s}`} size="1.4em" /> {SLOT_LABEL[s]}</Button>)}
           <label className="ml-2 text-xs flex items-center gap-1"><input type="checkbox" checked={usableOnly} onChange={(e) => setUsableOnly(e.target.checked)} />Usable only</label>
           <select value={rarity} onChange={(e) => setRarity(e.target.value)} className="bg-black/40 border-2 border-line text-xs px-1">
             <option value="all">All Rarities</option>

@@ -4,8 +4,9 @@ import { formatNumber } from '@pwd/shared/utils';
 import { getHeroDef, CLASS_INFO } from '@pwd/game-rules';
 import { heroImage } from '../game/sprites/pixelArt.js';
 import PixelIcon from './PixelIcon.jsx';
+import UiIcon from './UiIcon.jsx';
 
-export { PixelIcon };
+export { PixelIcon, UiIcon };
 
 const BTN = {
   blue: 'bg-sky-600 text-white', orange: 'bg-orange-500 text-white', brick: 'bg-red-700 text-white',
@@ -19,7 +20,8 @@ export function Button({ color = 'blue', size = 'md', className = '', children, 
   return <button type="button" className={`px-btn uppercase tracking-wide ${BTN[color]} ${sz} ${className}`} {...rest}>{children}</button>;
 }
 
-export const Panel = ({ className = '', children, ...rest }) => <div className={`px-panel ${className}`} {...rest}>{children}</div>;
+/** Large panel: PixelLab stone + brass 9-slice (UI v5.3 8.2). */
+export const Panel = ({ className = '', children, ...rest }) => <div className={`pl-panel ${className}`} {...rest}>{children}</div>;
 
 export function Currency({ icon, value, className = '', digits }) {
   return (
@@ -56,12 +58,12 @@ export function HeroPortrait({ heroId, size = 64, silhouette = false, plus = 0, 
   );
 }
 
-/** Class icons (UI v5.3 8.2; emoji stand-ins until the PixelLab icon pack exists). */
-export const CLASS_ICON = Object.freeze({ warrior: '⚔', tank: '🛡', archer: '🏹', mage: '🧙', healer: '⚕', assassin: '🗡' });
+/** Class icon from the PixelLab set (UI v5.3 8.2). */
+export const ClassIcon = ({ cls, size = '1.3em' }) => <UiIcon name={`class_${cls}`} size={size} title={CLASS_INFO[cls].label} />;
 
 export function ClassBadge({ heroId }) {
   const def = getHeroDef(heroId);
-  return <span className="font-pixel text-[10px] text-slate-300">{CLASS_ICON[def.class]} {CLASS_INFO[def.class].label}</span>;
+  return <span className="font-pixel text-[10px] text-slate-300 inline-flex items-center gap-1"><ClassIcon cls={def.class} /> {CLASS_INFO[def.class].label}</span>;
 }
 
 export function Bar({ value, max, color = '#4ade80', className = '' }) {
@@ -122,7 +124,7 @@ export function Window({ menu, onClose, waveTag, alive, alert, headerExtra, chil
   return (
     <>
       <div className="absolute inset-0 bg-black/50" onClick={onClose} />
-      <div className="absolute inset-1 flex flex-col px-panel animate-pop" style={{ backgroundColor: '#1a1c2ce6' }}>
+      <div className="absolute inset-1 flex flex-col pl-panel animate-pop">
         {/* Window header (UI v5.3 3): 64 px, 40 px icon, 28–32 px title, category colour. */}
         <div className="flex items-center gap-3 px-4 h-[clamp(46px,5.9vh,64px)] border-b-3 shrink-0" style={{ background: menu.bg ?? `${menu.color}33`, borderColor: '#141013', boxShadow: 'inset 0 -2px 0 #d4a23866' }}>
           <PixelIcon name={menu.icon} size={30} />

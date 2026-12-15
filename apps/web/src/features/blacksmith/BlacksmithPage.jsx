@@ -3,7 +3,7 @@ import { RARITIES, RARITY_COLOR, RARITY_LABEL, ENHANCE_SUCCESS, MAX_PLUS, heroEn
 import { getHeroDef, itemName, itemIcon, itemStats, heroStats, SLOT_LABEL, SLOT_ICON } from '@pwd/game-rules';
 import { usePlayer } from '../../state/PlayerContext.jsx';
 import { api } from '../../services/api.js';
-import { Button, Panel, HeroPortrait, Currency, Confirm, PixelIcon } from '../../components/ui.jsx';
+import { Button, Panel, HeroPortrait, Currency, Confirm, PixelIcon, UiIcon } from '../../components/ui.jsx';
 
 const TABS = [['hero', 'Enhance Hero'], ['item', 'Enhance Item'], ['slots', 'Team Slots']];
 const pct = (p) => `${Math.round((ENHANCE_SUCCESS[p] ?? 0) * 100)}%`;
@@ -114,7 +114,7 @@ function ItemEnhance({ player, act, initialUid, setOutcome }) {
     <div className="flex gap-3 h-full min-h-0">
       <Panel className="flex-1 p-2 flex flex-col min-h-0">
         <div className="flex gap-1 mb-2">
-          {ITEM_SLOTS.map((s) => <Button key={s} size="sm" color={slot === s ? 'brick' : 'dark'} onClick={() => { setSlot(s); setUid(null); }}>{SLOT_ICON[s]} {SLOT_LABEL[s]}</Button>)}
+          {ITEM_SLOTS.map((s) => <Button key={s} size="sm" color={slot === s ? 'brick' : 'dark'} onClick={() => { setSlot(s); setUid(null); }}><UiIcon name={`slot_${s}`} size="1.4em" /> {SLOT_LABEL[s]}</Button>)}
         </div>
         <div className="flex-1 overflow-auto scroll-thin grid grid-cols-2 lg:grid-cols-3 gap-1.5 content-start">
           {items.map((it) => (
