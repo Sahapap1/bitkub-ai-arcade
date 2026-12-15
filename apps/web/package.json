@@ -9,6 +9,7 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@fontsource/pixelify-sans": "^5.3.1",
     "@fontsource/silkscreen": "^5.3.1",
     "@privy-io/react-auth": "^3.53.1",
     "@pwd/game-rules": "*",

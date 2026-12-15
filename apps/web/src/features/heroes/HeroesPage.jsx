@@ -3,9 +3,13 @@ import { RARITIES, RARITY_COLOR, RARITY_LABEL, CLASSES, ITEM_SLOTS, MAX_TEAM_SLO
 import { HERO_CATALOG, CLASS_INFO, getHeroDef, itemName, itemIcon, itemStats, heroStats, SLOT_LABEL, SLOT_ICON } from '@pwd/game-rules';
 import { usePlayer } from '../../state/PlayerContext.jsx';
 import { api } from '../../services/api.js';
-import { Button, Panel, HeroPortrait, RarityTag, Bar, PixelIcon, Confirm } from '../../components/ui.jsx';
+import { Button, Panel, HeroPortrait, RarityTag, Bar, PixelIcon, Confirm, UiIcon } from '../../components/ui.jsx';
 import { heroImage } from '../../game/sprites/pixelArt.js';
+import ItemIcon from '../../components/ItemIcon.jsx';
 import GearPanel, { statText } from './GearPanel.jsx';
+
+// Roster slots: 96×96 on 1920×1080 (UI v5.3 4), never under 64 px.
+const SLOT_PX = () => Math.round(Math.min(96, Math.max(64, window.innerWidth * 0.05)));
 
 const shortGold = (n) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : `${Math.round(n / 1000)}K`);
 
@@ -52,7 +56,7 @@ export function HeroDetail({ hero, player, onGear, children }) {
               className="hov flex flex-col items-center justify-center gap-0.5 bg-black/30 border-2 hover:border-sky-400 p-1 h-14"
               style={{ borderColor: it ? RARITY_COLOR[it.rarity] : undefined }}
               title={it ? `${itemName(it)}${it.plus ? ` +${it.plus}` : ''}\n${statText(itemStats(it))}` : `${SLOT_LABEL[slot]} — empty (click to equip)`}>
-              <span className={`text-lg ${it ? '' : 'opacity-30'}`}>{it ? itemIcon(it) : SLOT_ICON[slot]}</span>
+              <span className={`text-lg ${it ? '' : 'opacity-30'}`}>{it ? <ItemIcon item={it} size="2em" /> : <UiIcon name={`slot_${slot}`} size="1.4em" />}</span>
               <span className="font-pixel text-[8px] text-slate-400">{it ? `+${it.plus}` : SLOT_LABEL[slot]}</span>
             </button>
           );
@@ -157,8 +161,8 @@ export default function HeroesWindow({ arg, open }) {
 
   return (
     <div className="h-full flex flex-col" {...dragOut}>
-      <div className="flex items-center gap-2 px-3 pt-2">
-        <span className="font-pixel text-xs text-slate-300">HEROES ({player.heroes.length})</span>
+      <div className="flex items-center gap-3 px-5 pt-3">
+        <span className="font-pixel text-sm text-slate-300">HEROES ({player.heroes.length})</span>
         <div className="flex">
           <Button size="sm" color={!book ? 'blue' : 'dark'} onClick={() => setBook(false)}>My Heroes</Button>
           <Button size="sm" color={book ? 'blue' : 'dark'} onClick={() => setBook(true)}>Collection</Button>
@@ -191,11 +195,11 @@ export default function HeroesWindow({ arg, open }) {
         gear && sel ? (
           <div className="flex-1 min-h-0 p-3"><GearPanel player={player} act={act} hero={sel} initialSlot={gear.slot} onBack={() => setGear(null)} /></div>
         ) : (
-        <div className="flex-1 min-h-0 flex gap-3 p-3">
-          <Panel className="flex-1 min-w-0 flex flex-col p-2">
-            <div className="flex gap-1 flex-wrap mb-2 items-center">
+        <div className="flex-1 min-h-0 flex gap-5 p-5 pt-3">
+          <Panel className="flex-1 min-w-0 flex flex-col p-4">
+            <div className="flex flex-wrap gap-[clamp(4px,0.45vw,10px)] mb-3 items-center">
               {['all', ...RARITIES].map((r) => (
-                <button key={r} type="button" onClick={() => setTab(r)} className={`font-pixel text-[10px] px-2 py-1 border-2 ${tab === r ? 'bg-white/15' : 'bg-black/30'}`} style={{ borderColor: r === 'all' ? '#94a3b8' : RARITY_COLOR[r], color: r === 'all' ? '#e2e8f0' : RARITY_COLOR[r] }}>
+                <button key={r} type="button" onClick={() => setTab(r)} className={`font-pixel text-[9px] px-2 py-1.5 border-2 whitespace-nowrap ${tab === r ? 'bg-white/15' : 'bg-black/30'}`} style={{ borderColor: r === 'all' ? '#94a3b8' : RARITY_COLOR[r], color: r === 'all' ? '#e2e8f0' : RARITY_COLOR[r] }}>
                   {r === 'all' ? 'ALL' : RARITY_LABEL[r]} ({counts[r]})
                 </button>
               ))}
@@ -211,9 +215,9 @@ export default function HeroesWindow({ arg, open }) {
               <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="🔍 Search" className="bg-black/40 border-2 border-line text-xs px-2 w-32 outline-none" />
             </div>
             <div className="flex-1 overflow-auto scroll-thin">
-              <div className="flex flex-wrap gap-2 p-1">
+              <div className="flex flex-wrap gap-[clamp(10px,0.85vw,16px)] p-1">
                 {list.map((h) => (
-                  <HeroPortrait key={h.uid} heroId={h.heroId} size={64} plus={h.plus} level={h.level} isNew={newOnOpen.current.has(h.uid)} selected={sel?.uid === h.uid}
+                  <HeroPortrait key={h.uid} heroId={h.heroId} size={SLOT_PX()} plus={h.plus} level={h.level} isNew={newOnOpen.current.has(h.uid)} selected={sel?.uid === h.uid}
                     onClick={() => setSelUid(h.uid)} onDoubleClick={() => addToTeam(h)} draggable onDragStart={dragHero(h.uid)}
                     title={`${getHeroDef(h.heroId).name} — double-click or drag to a team slot`}>
                     {h.inRun && <span className="absolute top-0 left-0 bg-black/70 px-0.5" title="In the active squad"><PixelIcon name="sword" size={10} /></span>}
@@ -225,7 +229,7 @@ export default function HeroesWindow({ arg, open }) {
               </div>
             </div>
           </Panel>
-          <Panel className="w-[360px] shrink-0 p-3 overflow-auto scroll-thin">
+          <Panel className="w-[clamp(300px,21vw,440px)] shrink-0 p-[clamp(12px,1vw,20px)] overflow-auto scroll-thin">
             {sel && (
               <HeroDetail hero={sel} player={player} onGear={(slot) => setGear({ slot })}>
                 <div className="flex gap-2">
@@ -268,7 +272,7 @@ export default function HeroesWindow({ arg, open }) {
           <span className="ml-3 text-[11px] text-slate-400">Drag In/Out or Double-Click</span>
           <span className={`ml-auto text-[11px] ${player.teamPending ? 'text-amber-300' : 'text-slate-400'}`}>ⓘ Next Run (Stage 1 loop or map switch){player.teamPending && ' · changes pending ⏳'}</span>
         </div>
-        <div className="flex gap-1.5 overflow-x-auto scroll-thin">
+        <div className="flex gap-[clamp(10px,0.85vw,16px)] overflow-x-auto scroll-thin p-1">
           {Array.from({ length: MAX_TEAM_SLOTS }, (_, i) => {
             const uid = player.team[i];
             const h = uid && player.heroes.find((x) => x.uid === uid);
@@ -278,29 +282,29 @@ export default function HeroesWindow({ arg, open }) {
               const def = getHeroDef(h.heroId);
               return (
                 <div key={i} {...dropZone(i)} draggable onDragStart={dragHero(h.uid, true)}
-                  className={`group relative w-[110px] h-[130px] shrink-0 px-panel p-1 flex flex-col items-center text-center cursor-grab hover:brightness-110 ${selUid === h.uid ? 'outline-2 outline-white' : ''} ${dropAt === i ? 'outline-2 outline-amber-300 brightness-125' : ''}`}
+                  className={`group relative w-[clamp(110px,7.3vw,140px)] h-[clamp(130px,8.75vw,168px)] shrink-0 px-panel p-1 flex flex-col items-center text-center cursor-grab hover:brightness-110 ${selUid === h.uid ? 'outline-2 outline-white' : ''} ${dropAt === i ? 'outline-2 outline-amber-300 brightness-125' : ''}`}
                   style={{ borderColor: RARITY_COLOR[def.rarity] }} onClick={() => setSelUid(h.uid)}>
-                  <img src={heroImage(h.heroId)} alt="" draggable={false} className="pixelated w-14 h-14 bg-black/40 mt-1" />
+                  <img src={heroImage(h.heroId)} alt="" draggable={false} className="pixelated w-[clamp(56px,4.4vw,84px)] h-[clamp(56px,4.4vw,84px)] bg-black/40 mt-1" />
                   <span className="font-pixel text-[10px] text-white truncate w-full mt-1">{def.name}{h.plus > 0 && <span className="text-amber-300"> +{h.plus}</span>}</span>
                   <span className="text-[10px] text-slate-300">Lv{h.level} <span style={{ color: RARITY_COLOR[def.rarity] }}>{RARITY_LABEL[def.rarity]}</span></span>
                   {changed && <span className="absolute top-0.5 left-1 text-xs" title="Takes effect next Run">⏳</span>}
                   <button type="button" title="Remove from team"
                     onClick={(e) => { e.stopPropagation(); setTeam(player.team.filter((u) => u !== h.uid)); }}
-                    className="absolute -top-1 -right-1 w-5 h-5 bg-black border-2 border-slate-500 text-[10px] font-pixel text-slate-200 hover:bg-rose-600 hover:border-rose-300 hover:text-white disabled:opacity-30">✕</button>
+                    className="absolute -top-1 -right-1 w-7 h-7 bg-black border-2 border-slate-500 text-[10px] font-pixel text-slate-200 hover:bg-rose-600 hover:border-rose-300 hover:text-white disabled:opacity-30">✕</button>
                 </div>
               );
             }
             if (i < player.teamSlots) {
               return (
                 <div key={i} {...dropZone(i)}
-                  className={`w-[110px] h-[130px] shrink-0 border-2 border-dashed flex items-center justify-center text-[11px] ${dropAt === i ? 'border-amber-300 bg-amber-300/10 text-amber-200' : 'border-slate-500 bg-black/30 text-slate-500'}`}>
+                  className={`w-[clamp(110px,7.3vw,140px)] h-[clamp(130px,8.75vw,168px)] shrink-0 border-2 border-dashed flex items-center justify-center text-[11px] ${dropAt === i ? 'border-amber-300 bg-amber-300/10 text-amber-200' : 'border-slate-500 bg-black/30 text-slate-500'}`}>
                   {dropAt === i ? 'Drop here' : 'Empty'}
                 </div>
               );
             }
             const unlock = player.slotUnlocks.find((u) => u.slots === i + 1);
             return (
-              <button type="button" key={i} onClick={() => open('blacksmith', { tab: 'slots' })} className="w-[110px] h-[130px] shrink-0 border-2 border-dashed border-slate-700 bg-black/50 flex flex-col items-center justify-center gap-1 hover:border-amber-300" title={`Slot ${i + 1}: ${unlock?.cost.toLocaleString()} Gold (Blacksmith > Team Slots)`}>
+              <button type="button" key={i} onClick={() => open('blacksmith', { tab: 'slots' })} className="w-[clamp(110px,7.3vw,140px)] h-[clamp(130px,8.75vw,168px)] shrink-0 border-2 border-dashed border-slate-700 bg-black/50 flex flex-col items-center justify-center gap-1 hover:border-amber-300" title={`Slot ${i + 1}: ${unlock?.cost.toLocaleString()} Gold (Blacksmith > Team Slots)`}>
                 <span className="flex items-center gap-1"><PixelIcon name="lock" size={14} /><span className="font-pixel text-xs text-slate-300">{i + 1}</span></span>
                 <span className="text-[10px] font-pixel text-amber-300">{shortGold(unlock?.cost ?? 0)}</span>
               </button>

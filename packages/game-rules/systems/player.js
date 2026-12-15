@@ -1,7 +1,7 @@
 import {
-  STARTING_GOLD, SUMMON_COST, BAG_START_SLOTS, ITEM_GOLD_VALUE, RUN_RESTART_MS, HEARTBEAT_TIMEOUT_MS,
+  STARTING_GOLD, SUMMON_COST, BAG_START_SLOTS, ITEM_GOLD_VALUE, RUN_RESTART_MS, DEATH_WAIT_MS, HEARTBEAT_TIMEOUT_MS,
   TEAM_SLOT_UNLOCKS, START_TEAM_SLOTS, MAX_TEAM_SLOTS, LEGACY_SLOT_REFUND, MAP_COUNT, BOSS_STAGE, ITEM_SLOTS, isNftRarity, GAME_SPEED,
-  RARITIES, heroSellGold, itemSellGold, NEW_PLAYER_COUPONS, COUPON_RARITY, COUPON_LOG_MAX,
+  RARITIES, heroSellGold, itemSellGold, NEW_PLAYER_COUPONS, COUPON_RARITY, COUPON_LOG_MAX, NIGHTMARE_ENABLED,
 } from '@pwd/shared/constants';
 import { randomId, hashSeed, pick } from '@pwd/shared/utils';
 import { HERO_CATALOG, getHeroDef, CLASS_INFO } from '../data/heroes.js';
@@ -178,6 +178,15 @@ function migrateV5(player) {
  */
 export function syncPlayer(player, now) {
   migrate(player);
+  // Nightmare is off for now: a save that was farming Nightmare goes back to Normal on the same map (Stage 1).
+  if (!NIGHTMARE_ENABLED && (player.map?.nightmare || player.run?.nightmare)) {
+    player.map = { ...player.map, nightmare: false };
+    if (player.run) {
+      const fallback = player.run.team.map((m) => m.uid);
+      endRun(player, 'switch', now);
+      beginRun(player, { seed: hashSeed(Math.floor(now / 1000), player.stats.runs, 7), runId: randomId('r'), now, fallback });
+    }
+  }
   const prevSeen = player.lastSeen ?? now;
   const lostAt = now - prevSeen > HEARTBEAT_TIMEOUT_MS ? prevSeen + HEARTBEAT_TIMEOUT_MS : null;
 
@@ -188,7 +197,8 @@ export function syncPlayer(player, now) {
     advanceRun(run, tick);
     creditLoot(player, run, tick);
     if (!run.ended) break;
-    const endAt = timeAtTick(run, run.endTick);
+    // GDD v5.3 4.1: the last Death animation (last hero / Stage 10 boss) plays out before the summary and Stage 1.
+    const endAt = timeAtTick(run, run.endTick) + DEATH_WAIT_MS;
     if (now < endAt) break;
     endRun(player, run.endReason, endAt);
     const at = endAt + RUN_RESTART_MS;
@@ -367,6 +377,7 @@ export const nightmareOpen = (player, mapIndex) => Boolean(player.cleared?.[MAPS
  */
 export function startRun(player, { mapIndex, nightmare = false }, { now, seed, runId }) {
   if (mapIndex < 0 || mapIndex >= MAP_COUNT) fail('BAD_MAP', 'Map not found');
+  if (nightmare && !NIGHTMARE_ENABLED) fail('NIGHTMARE_OFF', 'Nightmare mode is not available yet');
   if (nightmare && !nightmareOpen(player, mapIndex)) fail('NIGHTMARE_LOCKED', 'Clear Normal Stage 10 of this map first');
   const fallback = (player.run?.team ?? []).map((m) => m.uid);
   if (!player.team.length && !fallback.length) fail('EMPTY_TEAM', 'Assign at least 1 hero to your team first');

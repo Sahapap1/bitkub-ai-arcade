@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { TICK_MS, WAVE_TRANSITION_TICKS, SKILL_FIRST_CAST, STAGES_PER_RUN } from '@pwd/shared/constants';
+import { TICK_MS, WAVE_TRANSITION_TICKS, SKILL_FIRST_CAST, STAGES_PER_RUN, DEATH_WAIT_MS } from '@pwd/shared/constants';
 import {
   stepWave, stageInfo, skillCdTicks, getHeroDef, CLASS_INFO, heroHomeX, monsterHomeX, MAPS,
 } from '@pwd/game-rules';
@@ -277,8 +277,10 @@ export default class WaveRunScene extends Phaser.Scene {
     // After a clear the team walks on and the world scrolls left (GDD v4.0 4.2, Art Design v1 6): the ground moves
     // advance + D, so the heroes drift back to their start line on screen while only ever walking forward.
     // The next pack is part of the world: it slides in from the right with the ground.
+    // GDD v5.3 4.2: zero idle gap — the scroll lasts the whole transition, so the heroes never stop walking
+    // between the last kill and the next stage's first swing.
     const walking = this.cur.done && sim.cleared;
-    const p = walking ? Math.min(1, (local - sim.ticks) / (WAVE_TRANSITION_TICKS * 0.8)) : 0;
+    const p = walking ? Math.min(1, (local - sim.ticks) / WAVE_TRANSITION_TICKS) : 0;
     const travel = walking ? (this.cur.advance ?? 0) + TRAVEL_PX : 0;
     const scrollTo = travel * p;
     const step = Math.max(0, scrollTo - (this.cur.scrolled ?? 0));
@@ -329,16 +331,29 @@ export default class WaveRunScene extends Phaser.Scene {
       this.reported.add(wave);
       this.game.events.emit('loot', { wave, loot });
     }
-    // Stage 10 down: the Run is over, the farm summary shows and Stage 1 starts again (UI v5.0 2.8).
+    // Stage 10 down: the Run is over. Wait for the boss's Death animation, then the banner, the farm summary and
+    // Stage 1 again (GDD v5.3 4.1, UI v5.3 2.8).
     if (!cur.next) {
-      this.showBanner('STAGE CLEAR!', `${MAPS[this.view.mapIndex].nameEn.toUpperCase()} · BOSS DEFEATED`, '#fde047');
-      this.game.events.emit('runEnd', { runId: this.view.id, reason: 'cleared', stage: wave });
+      const runId = this.view.id;
+      this.afterDeath(() => {
+        this.showBanner('🏆 STAGE 10 CLEARED!', `${MAPS[this.view.mapIndex].nameEn.toUpperCase()} · BOSS DEFEATED`, '#fde047');
+        this.game.events.emit('runEnd', { runId, reason: 'cleared', stage: wave });
+      });
     }
   }
 
   onDefeat(cur) {
-    this.showBanner('DEFEATED', `STAGE ${cur.cursor.wave}/${STAGES_PER_RUN}`, '#f87171');
-    this.game.events.emit('runEnd', { runId: this.view.id, reason: 'wiped', stage: cur.cursor.wave });
+    // Team wipe: the last hero's Death animation plays out first (GDD v5.3 4.1, UI v5.3 2.8).
+    const runId = this.view.id;
+    this.afterDeath(() => {
+      this.showBanner('💀 TEAM WIPED', `STAGE ${cur.cursor.wave}/${STAGES_PER_RUN} · RESTARTING STAGE 1`, '#f87171');
+      this.game.events.emit('runEnd', { runId, reason: 'wiped', stage: cur.cursor.wave });
+    });
+  }
+
+  /** Runs `fn` once the final Death animation is over (same wait as the server: DEATH_WAIT_MS of real time). */
+  afterDeath(fn) {
+    this.time.delayedCall(DEATH_WAIT_MS, fn);
   }
 
   /** After the tab was hidden we can be many waves behind: simulate forward without drawing. */

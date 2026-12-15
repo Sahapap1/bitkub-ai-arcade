@@ -1,13 +1,13 @@
-// Game constants for GDD / UI v5.0. Values marked ⚙️ are tunable prototype values
+// Game constants for GDD / UI v5.0–v5.3. Values marked ⚙️ are tunable prototype values
 // (GDD "⚙️ tunable"); values marked ❓ are placeholders for open questions (GDD section 12).
 
 export const RARITIES = Object.freeze(['common', 'uncommon', 'rare', 'epic', 'legendary', 'mythic']);
 export const RARITY_LABEL = Object.freeze({
   common: 'Common', uncommon: 'Uncommon', rare: 'Rare', epic: 'Epic', legendary: 'Legendary', mythic: 'Mythic',
 });
-// Frame colours per rarity (UI 5.2).
+// Frame colours per rarity (UI v5.3 8.1 JRPG palette).
 export const RARITY_COLOR = Object.freeze({
-  common: '#9ca3af', uncommon: '#4ade80', rare: '#38bdf8', epic: '#c084fc', legendary: '#fbbf24', mythic: '#f43f5e',
+  common: '#8b9bb4', uncommon: '#38b764', rare: '#3b82f6', epic: '#a855f7', legendary: '#f59e0b', mythic: '#ef4444',
 });
 export const RARITY_STAT_MULT = Object.freeze({ common: 1, uncommon: 1.3, rare: 1.7, epic: 2.2, legendary: 2.9, mythic: 3.8 });
 
@@ -48,6 +48,8 @@ export const MAP_COUNT = 5;
 export const STAGE_BASE = 2.4; // ⚙️ enemy multiplier at Stage 1 (Normal) — balance: starters Lv1 reach Stage 5-6
 export const STAGE_GROWTH = 0.5; // ⚙️ +0.5 per stage
 export const NIGHTMARE_MULTIPLIER = 40; // ⚙️ Nightmare vs Normal: Epic+Legendary teams reach the boss, Legendary/Mythic clear it
+// Nightmare mode is switched off until its assets exist (owner request, Dec 2026). Turn back on with true.
+export const NIGHTMARE_ENABLED = false;
 export const MINI_BOSS_MULT = 2.5;
 export const MAP_BOSS_MULT = 5;
 
@@ -69,13 +71,15 @@ export const LEGACY_SLOT_REFUND = Object.freeze({ 7: 2_200_000, 8: 3_200_000 });
 
 // Run timing: the simulation runs in ticks. At speed x1 one tick = 100 ms.
 export const TICK_MS = 100;
-export const WAVE_TRANSITION_TICKS = 20; // walk to the next stage
+export const WAVE_TRANSITION_TICKS = 20; // continuous walk to the next stage, no idle gap (GDD v5.3 4.2)
 export const GAME_SPEED = 1.5; // locked for good (GDD v5.0 4.2): no x1/x2/x3, no AUTO button
 // Stages have no time limit. To guarantee every stage ends, damage on both sides ramps up after
 // ENRAGE_AFTER_TICKS (+ENRAGE_STEP per 10 s). Engine detail, not a design rule.
 export const ENRAGE_AFTER_TICKS = 600;
 export const ENRAGE_STEP = 0.25;
-// After Stage 10 or a wipe the farm summary shows and Stage 1 starts again right away (UI v5.0 2.8).
+// After Stage 10 or a wipe (GDD v5.3 4.1): wait for the final Death animation (last hero / Stage 10 boss, 6–8 frames
+// at 10 fps), then the farm summary shows and Stage 1 starts again after a short fade (UI v5.3 2.8).
+export const DEATH_WAIT_MS = 900; // ⚙️ longest death row (8 frames @ 10 fps) + a beat
 export const RUN_RESTART_MS = 1500; // short fade back to Stage 1 ⚙️
 export const SUMMARY_SHOW_MS = 4000;
 // Switching tabs does not pause (GDD v5.0 9). Closing the page does (pagehide), and as a fallback a Run pauses when

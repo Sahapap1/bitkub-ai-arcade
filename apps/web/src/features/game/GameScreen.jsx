@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { HEARTBEAT_EVERY_MS, SUMMARY_SHOW_MS, STAGES_PER_RUN } from '@pwd/shared/constants';
+import { HEARTBEAT_EVERY_MS, SUMMARY_SHOW_MS, STAGES_PER_RUN, NIGHTMARE_ENABLED } from '@pwd/shared/constants';
 import { HERO_CATALOG, MAPS, canWear, getHeroDef, itemStats } from '@pwd/game-rules';
 import { usePlayer } from '../../state/PlayerContext.jsx';
 import { api } from '../../services/api.js';
@@ -7,7 +7,7 @@ import PhaserView from '../../game/PhaserView.jsx';
 import WaveRunScene from '../../game/scenes/WaveRunScene.js';
 import { Button, Modal, Window, MENUS } from '../../components/ui.jsx';
 import {
-  TopBar, StagePanel, ShopButton, LeftPanel, HeroCards, EpicToast, FarmSummary, useToasts, itemToast, isEpicPlus, summaryText,
+  TopBar, StagePanel, StageTracker, ShopButton, LeftPanel, HeroCards, EpicToast, FarmSummary, useToasts, itemToast, isEpicPlus, summaryText,
 } from './Hud.jsx';
 import { useWallet, shortAddr } from '../../state/WalletContext.jsx';
 import SettingsModal from '../lobby/SettingsModal.jsx';
@@ -149,7 +149,7 @@ export default function GameScreen() {
   const badges = {
     heroes: player.heroes.some((h) => h.isNew) || betterNewItem(player),
     bag: player.items.some((i) => i.isNew),
-    dungeon: nightmareCount(player) > Number(localStorage.getItem(SEEN_NM) ?? 0),
+    dungeon: NIGHTMARE_ENABLED && nightmareCount(player) > Number(localStorage.getItem(SEEN_NM) ?? 0),
     blacksmith: player.heroes.some((h) => h.duplicates > 0 && h.plus < 10) || Boolean(next && player.gold >= next.cost),
     market: false,
   };
@@ -164,14 +164,21 @@ export default function GameScreen() {
   const menu = win && MENUS.find((m) => m.id === win.id);
   const Content = win && WINDOWS[win.id];
 
+  // Map-themed outer frame (UI v5.3 1.3): follows the Run on screen; Nightmare has its own crimson frame.
+  const frameMap = MAPS[liveHud?.mapIndex ?? player.run?.mapIndex ?? player.map.index];
+  const frameNm = liveHud?.nightmare ?? player.run?.nightmare ?? player.map.nightmare;
+  const frameTheme = frameNm ? 'nightmare' : frameMap.id;
+
   return (
-    <div className="relative h-full w-full overflow-hidden bg-ink flex flex-col">
+    <div className="map-frame relative h-full w-full overflow-hidden bg-ink flex flex-col" data-theme={frameTheme}>
+      <div className="map-frame-art" aria-hidden="true" />
       <TopBar player={player} gold={gold} onProfile={() => setModal('profile')} onGold={() => open('market', { tab: 'topup' })} onSettings={() => setModal('settings')} />
       <div className="flex-1 min-h-0 flex">
         <LeftPanel open={win?.id} badges={badges} onOpen={open} locked={teamEmpty} />
 
         <div className="relative flex-1 min-w-0 flex flex-col justify-center gap-2 p-2">
-          <div className="relative w-full battle-box bg-black" style={{ aspectRatio: '8 / 3', maxHeight: 'calc(100% - clamp(130px,18.5vh,200px) - 8px)' }}>
+          <StageTracker hud={liveHud} player={player} />
+          <div className="relative w-full battle-box bg-black" style={{ aspectRatio: '8 / 3', maxHeight: 'calc(100% - clamp(130px,18.5vh,200px) - clamp(54px,7vh,76px) - 16px)' }}>
             <PhaserView scene={WaveRunScene} mode="fit" registry={registry} onReady={onReady} className="absolute inset-0" />
             <EpicToast toasts={toasts} />
             {!win && <FarmSummary summary={summary} />}
@@ -208,7 +215,7 @@ function ProfileModal({ open, onClose, player }) {
     <Modal open={open} onClose={onClose} title={player.name} className="w-full max-w-sm">
       <div className="flex flex-col gap-2 text-sm">
         <div className="flex justify-between"><span className="text-slate-400">Stage 10 clears</span><span className="font-pixel text-amber-300">{player.stats.clears}</span></div>
-        <div className="flex justify-between"><span className="text-slate-400">Nightmare unlocked</span><span className="font-pixel text-rose-300">{nightmareCount(player)} / {MAPS.length}</span></div>
+        {NIGHTMARE_ENABLED && <div className="flex justify-between"><span className="text-slate-400">Nightmare unlocked</span><span className="font-pixel text-rose-300">{nightmareCount(player)} / {MAPS.length}</span></div>}
         <div className="flex justify-between"><span className="text-slate-400">Collection</span><span className="font-pixel">{owned} / {HERO_CATALOG.length}</span></div>
         <div className="flex justify-between"><span className="text-slate-400">Heroes owned</span><span className="font-pixel">{player.heroes.length}</span></div>
         <div className="flex justify-between"><span className="text-slate-400">Team slots</span><span className="font-pixel">{player.teamSlots} / 6</span></div>

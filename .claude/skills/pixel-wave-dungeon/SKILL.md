@@ -14,24 +14,25 @@ description: How to run, change and ship Pixel Wave Dungeon (this repo). Read it
 
 | | |
 |---|---|
-| Design docs implemented | `GDD_Game_v5.2.md` · `UI_Design_v5.2.md` · `Art_Design_v1.3.md` |
-| Branch with the latest work | `main` (merged from `version4` at `fdf56f4`) |
+| Design docs implemented | `GDD_Game_v5.3.md` · `UI_Design_v5.3.md` · `Art_Design_v1.4.md` |
+| Branch with the latest work | `main` (merged from `version5` at `7cf5aa9`, then updated with KUB wallet, coupons and paid summons) |
 | Save version | `SAVE_VERSION = 7` (accepts v3–v7, migrates on load) · v7 = free coupons + paid-summon ledger |
-| Tests | `npm test` → 22 rule tests pass (`npm test` prints 21; `node --test` in `packages/game-rules` prints 22 — counting difference only) |
+| Nightmare | Disabled until assets exist (`NIGHTMARE_ENABLED = false`) |
 | Where the design docs live | Not in the repo. The owner keeps them outside it (e.g. `~/Desktop/ai_arcane/GDD_Game_vX.md`, `UI_Design_vX.md`, `Art_Design_vX.md`) and attaches them to the request |
 
-## What the game is (v5.2)
+## What the game is (v5.3)
 
 - Web, desktop only. The battle (Phaser) is the home screen; menus open as windows over it.
 - **5 maps × 10 stages**, all open. Stage 8 = Mini-Boss, Stage 10 = Map Boss. A Run = Stage 1 → 10 of one map. Stage 10
-  cleared or a team wipe → farm summary banner (~4 s) → Stage 1 again on the same map. Map switch from Dungeon: instant,
+  cleared or a team wipe → the last Death animation plays (`DEATH_WAIT_MS`) → farm summary banner (~4 s) → Stage 1
+  again on the same map. Stages flow into each other with no idle pause. Map switch from Dungeon: instant,
   free, Stage 1.
 - Each map farms one thing: Gold · EXP · Weapons · Hat+Shirt · Pants+Shoes. Normal drops ≤ Rare. Nightmare (per map,
   after its Normal Stage 10) drops Rare–Mythic.
 - Speed locked at 1.5x. No buffs, no AUTO, no checkpoints. Switching tabs does not pause; closing the page does.
 - Team 3 → 6 slots (Gold only). 5 item slots (weapon/hat/shirt/pants/shoes). 8 stats incl. CRIT RES and EVA.
 - Only Epic+ heroes/items are NFTs (Sell on Market). Anything can be sold for Gold (not the last hero, not worn items).
-- All UI text is English.
+- All UI text is English. Look: Retro JRPG (stone + brass panels, map-themed outer frame, Stage Tracker above the battle).
 
 ## Repo map
 
@@ -50,7 +51,8 @@ description: How to run, change and ship Pixel Wave Dungeon (this repo). Read it
 | `apps/web/src/game/backgrounds/backdrop.js` | 4-layer parallax (`assets/backdrops/layers`, source in `art/backdrops-parallax`) |
 | `apps/web/src/features/game/` | `GameScreen.jsx` (layout, heartbeat, summary, menu lock) · `Hud.jsx` (Top bar, Stage box, hero cards, left panel) |
 | `apps/web/src/features/*` | One window per menu: heroes (+ `GearPanel`), bag, dungeon, blacksmith, market, shop |
-| `apps/web/src/components/ui.jsx` | Buttons, `Window`, `Confirm`, `MENUS` (menu colours) |
+| `apps/web/src/components/ui.jsx` | Buttons, `Window`, `Confirm`, `MENUS` (menu colours), `ClassIcon`; `UiIcon.jsx` = PixelLab icons |
+| `apps/web/src/index.css` | JRPG theme: `.px-panel`, `.px-btn`, `.btn-3d`, `.map-frame[data-theme]`, `.menu-body` text minimums, tracker |
 
 ## Architecture rules (do not break)
 
@@ -107,6 +109,7 @@ npm run balance
 - A disabled `<button>` shows no tooltip: put the `title` on a wrapping `<span>`.
 - The owner's machine has a hook that blocks shell commands containing certain secret-looking words; avoid them in commands.
 - Never commit `.env`, `apps/api/data/` or `.claude/launch.json`.
+- Vite HMR does not always pick up edits here: reload the page before judging a UI change.
 
 ## History
 
@@ -118,13 +121,21 @@ npm run balance
 | v5.0 + Art v1.1 | `93cc24c` (`version4`) | 5 maps × 10 stages loop, farm by map, Nightmare per map, 5 item slots, EVA/CRIT RES, NFT = Epic+ |
 | v5.1 + Art v1.2 | `ae8128c` | English UI, double-click / drag-and-drop team, full-width Sell |
 | v5.2 + Art v1.3 | `5e20732`, merged `fdf56f4` | 6-slot team, drag-out, empty-team lock (last squad keeps fighting), Sell for Gold, old saves load again |
+| v5.3 + Art v1.4 | `version5`, merged `7cf5aa9` | Zero-pause transitions, death wait before reset, JRPG theme, map frames, Stage Tracker, simpler hero cards, Bag filters, 3+2 Dungeon |
 
 ## Open items (not done yet)
 
 - **Coin summon** (README "Coin summon: what is missing"): treasury address, payment contract for KUB Wallet (smart account),
   Solana payments, Prisma claim table, real prices. New players start with 0 heroes + 3 Common coupons; Gold summon is off.
 
-- Art: separate sun/moon (`<area>_sun.png`) and 16/24 px item icons per slot and rarity (items still use emoji).
+- **Nightmare is switched off** (`NIGHTMARE_ENABLED = false` in shared constants) until its assets exist: Dungeon hides the
+  mode switch, the server refuses Nightmare Runs, and saves farming Nightmare go back to Normal. Set it to `true` to restore.
+
+- Art: separate sun/moon (`<area>_sun.png`); item toasts in the battle still use emoji text, and 16/24 px item icons per slot/rarity remain outstanding.
+- PixelLab UI pack is in `apps/web/src/assets/ui` (panel/plaque 9-slices, 6 frames, 37 icons). Item art is in `assets/ui/items` (rarity = CSS aura). Still missing: gauge art, rarity-tinted card frames (cards keep the CSS `.px-panel` so the rarity edge colour works).
+  PixelLab works through the MCP in this project (`claude mcp add pixellab …`, local scope); `get_balance` shows $0 but
+  generations are charged to the subscription. A UI kit costs 10 generations, 64 icons at 32 px cost 10.
+- Menu text is lifted by CSS (`.menu-body`), not rewritten per window; at 1600 px wide the Bag/Heroes filter rows are tight.
 - Market, top-up, wallet, Bag expansion: Phase 3 preview only (no payments exist in code).
 - GDD open decisions: starter heroes, guest vs wallet login, crypto currency, mid-run level-ups, final Nightmare curve.
 - Market badge ("listed item sold") has no data source until the Market exists.
