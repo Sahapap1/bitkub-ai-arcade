@@ -1,15 +1,15 @@
-# Pixel Wave Dungeon — v4.1 (branch `v.3_version`)
+# Pixel Wave Dungeon — v5.2 (branch `version4`)
 
-Endless Wave · NFT Hero Collector. Built from `GDD_Game_v4.1.md`, `UI_Design_v4.1.md` and `Art_Design_v1.md`
-(v3.0 base + v3.1–v4.1 changes). Where the docs say nothing, the earlier Endless Wave design (first commit, v1) is kept.
+Idle Dungeon · 5 Maps × 10 Stages · NFT Hero Collector. Built from `GDD_Game_v5.2.md`, `UI_Design_v5.2.md` and
+`Art_Design_v1.3.md`. The v3.0–v4.1 notes below are kept for history; where v5.x changed a rule, the v5.x section wins.
 
 Monorepo (npm workspaces):
 
 | Folder | What |
 |---|---|
-| `apps/web` | Next.js 16 (App Router) + React 19 + Tailwind 4 + Phaser 3 client. The game is client-only (`src/app/page.jsx` loads it with `ssr: false`). The battle is the home screen; menus open as windows over it. |
+| `apps/web` | React 19 + Vite + Tailwind 4 + Phaser 3 client. The battle is the home screen; menus open as windows over it. |
 | `apps/api` | Express 5 API. Guest login (JWT). Saves to `apps/api/data/players/*.json` (or MySQL via Prisma). |
-| `packages/game-rules` | Deterministic rules shared by server and client: waves, combat, buffs, rewards, gacha, blacksmith. |
+| `packages/game-rules` | Deterministic rules shared by server and client: stages, combat, rewards, gacha, blacksmith. |
 | `packages/shared` | Constants, validation (zod), helpers. |
 
 ## Run
@@ -17,13 +17,69 @@ Monorepo (npm workspaces):
 ```bash
 npm install
 npm run dev:api     # http://localhost:4100
-npm run dev:web     # http://localhost:5180 (next dev)
-npm run build:web   # next build
+npm run dev:web     # http://localhost:5180
 npm test            # rules tests
 npm run balance     # how far sample teams reach
 ```
 
 Old saves (v1 or main-branch format) are rejected with 401; the client then returns to the title screen. Start a new guest.
+
+## What v5.2 changed (done)
+
+- **Team: 6 heroes max.** Slots 4–6 cost 720K / 1.5M / 2.7M Gold (4.92M in all). Old saves with 7–8 slots are capped at 6,
+  refunded the v5.0 price of slots 7–8 (2.2M + 3.2M) and heroes 7–8 leave the team. Hero cards are ~180 px wide.
+- **Drag out to remove:** drag a team hero out of the team bar (onto the roster or anywhere else in Heroes) or click ✕.
+  Drops in the gaps of the team bar do nothing. Full team + double-click → "Team is full — remove a hero first."
+- **Minimum 1 Hero Rule:** the team may be emptied while rearranging. With 0 heroes the Heroes window cannot be closed
+  (✕ / Esc / outside click), the other menus, Shop and Top Bar Gold are disabled, and a red warning sits above Team Setup.
+  Reopening the game with an empty team lands in Heroes. Meanwhile the **last squad keeps fighting** new Runs, so farming
+  never stops (`beginRun` falls back to the previous Run's heroes).
+- **Dual Sell** in Heroes and Bag: `[Sell for Gold]` (any rarity, after a confirm; Epic+ adds "this NFT is burned") and
+  `[Sell on Market]` (red for Epic+, gray otherwise). Value = base × (1 + 0.1 × enhance): heroes 200 / 500 / 1.5K / 5K /
+  20K / 50K, items 50 / 120 / 300 / 800 / 2K / 5K (`HERO_GOLD_VALUE`, `ITEM_GOLD_VALUE`). Blocked for heroes in the team or
+  the fighting squad, for the last hero of the account, and for worn items (`POST /player/sell-hero`, `/player/sell-item`).
+- **Old saves load again:** the API accepted only the current save version, so `migrate` never ran. It now takes v3–v6;
+  v3 heroes removed from the catalog (`village_archer` → `hedge_mage`, others dropped) are fixed on load.
+- Balance re-checked with 6-hero Nightmare teams: same results as before (no retune needed).
+
+## What v5.1 changed (done)
+
+- **English UI:** every menu, label, tooltip, toast and server error message is in English (map names too:
+  Shadow Forest, Crystal Cave, Lost Desert, Ice Castle, Lava Hell).
+- **Team assignment:** double-click a hero in the roster → first open slot (full team → "Team is full — click ✕ on a slot
+  to remove a hero first."), or drag-and-drop a hero onto a slot: empty slot = add, occupied slot = replace, team member
+  onto another = swap. The "Add to Team" button is gone; ✕ still removes.
+- **Full-width `[Sell]`** in the hero details: red for Epic+ heroes outside the team, gray with a tooltip otherwise
+  ("Only Epic+ heroes can be sold" / "Remove from active team before selling").
+- **Bag `[Sell on Market →]`** is always shown; enabled only on unequipped Epic+ items.
+- Art Design v1.2 needs no code change (the 4-layer parallax from v1 already matches); separate `_sun` assets and the
+  16/24 px item icons are still to be drawn.
+
+## What v5.0 changed (done)
+
+- **5 maps × 10 stages, all open (GDD v5.0 3):** Stage 8 = Mini-Boss, Stage 10 = Map Boss. Normal is equally hard on
+  every map. A Run = Stage 1 → 10 of one map; clearing Stage 10 or a wipe ends it, shows the farm summary
+  (Gold / EXP / items of that Run) for ~4 s and starts Stage 1 of the same map 1.5 s later — full HP, everyone back,
+  team snapshot refreshed. No PLAY button, no AUTO, no countdown.
+- **Each map farms one thing:** Map 1 Gold (×4, almost no items) · Map 2 EXP (×4) · Map 3 weapons · Map 4 hat + shirt ·
+  Map 5 pants + shoes. Normal drops up to Rare; Nightmare drops Rare base + Epic / Legendary / Mythic and gives ×6 Gold/EXP.
+- **Nightmare per map:** opens after that map's Normal Stage 10. Monsters ×40.
+- **Dungeon window:** 5 map cards + Normal / 💀 Nightmare switch, farm labels, `🚶 กำลังฟาร์มอยู่ที่นี่`,
+  `[▶ เข้าฟาร์มแมพนี้]` switches at once (`POST /runs {mapIndex, nightmare}`), free, always Stage 1. No checkpoints.
+- **Speed locked at 1.5x.** Run Buffs, AUTO, speed buttons, Best Wave, checkpoints and the 4 status boxes are gone.
+- **Tabs do not pause:** only closing the page does (`pagehide` → keepalive `POST /runs/pause`); as a fallback the server
+  pauses after 3 min without a heartbeat (background tabs throttle timers). Reopening resumes on its own — no popup.
+- **Items: 5 slots** — ⚔ weapon (class-limited: ATK · CRIT · SPD) · 🪖 hat (HP · CRIT RES) · 🛡 shirt (HP · DEF) ·
+  👖 pants (HP · DEF · EVA) · 🥾 shoes (SPD · CRIT). New stats: **EVA** (dodge, grey "Miss", cap 40%) and **CRIT RES**
+  (lowers the attacker's crit chance). Old saves: `armor` → shirt, equip grows to 5 slots, old Runs are dropped.
+- **NFT = Epic+ only** (heroes and items). Sell buttons and `[ลงขาย Market →]` only for Epic+; Market tabs เติม Gold /
+  ตลาดฮีโร่ (Epic+) / ตลาดไอเทม (Epic+) (Phase 3 preview).
+- **Team slots: Gold only** — 500K / 900K / 1.4M / 2.2M / 3.2M. **Bag: 100 slots** (≥90 yellow, full red).
+- **UI:** taller menu buttons, STAGE x/10 box (map, mode badge, 🎯 farm, MINI-BOSS!/BOSS!, ⏱ 1.5x ล็อค) above the SHOP
+  button, hero cards with 5 gear dots and all 8 stats in the tooltip, window header "Stage x/10 ▶ map (mode)",
+  summary as a toast inside an open window, fade + map name on a map switch, Dungeon badge when a Nightmare opens.
+- **Balance (`npm run balance`):** Starters Lv1 reach Stage 5–6 · Starters Lv20 + Uncommon gear clear Stage 10 ·
+  Rare/Epic Lv40 die at Nightmare Stage 4 · Epic+Legendary Lv55 reach the Nightmare boss · Legendary/Mythic Lv60 +8 clear it.
 
 ## What v3.0 changed (done)
 
@@ -76,16 +132,16 @@ Old saves (v1 or main-branch format) are rejected with 401; the client then retu
   BEST / map / BOSS IN, speed + AUTO, and the big SHOP button. Darker menu colours, hover / pressed states on every button.
   No decorative frame. Desktop only (phones get a notice). Heroes window: bigger team slots with ✕ to remove.
 
-## PROTOTYPE placeholders (v3.0 leaves these open)
+## PROTOTYPE placeholders (⚙️ numbers to tune)
 
 | Topic | What the code does now | Where |
 |---|---|---|
-| Heartbeat | Every 2 s; pause after 5 s without one. | `shared/constants` (`HEARTBEAT_*`) |
+| Heartbeat | Every 2 s; pause after 3 min without one, or at once on `pagehide`. | `shared/constants` (`HEARTBEAT_*`) |
+| Stage difficulty | Normal = 2.4 + 0.5 per stage; Nightmare ×40; Mini-Boss HP ×2.5, Boss ×5. | `shared/constants` (`STAGE_*`, `NIGHTMARE_MULTIPLIER`) |
+| Farm by map | Gold/EXP weights and drop chances per map. | `systems/rewards.js` (`FARM`, `RARITY_WEIGHTS`) |
+| Item stats | Per slot, scaled by rarity and +N. | `data/items.js` `itemStats` |
 | Bag full | New items turn into Gold (`ITEM_GOLD_VALUE`). | `systems/player.js` `creditLoot` |
-| Buff rates / stacking | Uncommon 30%; the same buff cannot be held twice. | `shared/constants` `BUFF_UNCOMMON_CHANCE`, `systems/buffs.js` |
 | Level-up during a Run | Applies from the next Run (like other changes). | `systems/player.js` |
-| Endless stall | No time limit; after 60 s monsters enrage +25% every 10 s, hard stop after 2000 s. | `engine/combat.js` |
-| Guest + all-NFT heroes | Guests get 3 starter heroes. (GDD 12.2 is still open.) | `systems/player.js` |
-| Balance | v4.1 rules: Starters Lv1 die ~W42–46 (target W30–50), Lv20 ~W74–83, Rare+Epic ~W85–91, Epic+ mid ~W210–223, Legendary+ ~W700. A 3-hero run earns ~3.5K–11K Gold, so slot 4 (150K) takes many runs. | `npm run balance` |
-| Walk speed / ranges | 3 px per tick; ranges above. | `engine/combat.js` (`WALK_PX`, `RANGE`) |
+| Stage stall | No time limit; after 60 s both sides enrage +25% every 10 s. | `engine/combat.js` |
+| Guest + NFT heroes | Guests get 3 starter heroes (not NFTs). | `systems/player.js` |
 | Prices | Summon 1,000 / 9,000 Gold; hero enhance 1,000×(plus+1); item enhance 500×(plus+1). | `shared/constants` |

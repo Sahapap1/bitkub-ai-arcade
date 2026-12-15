@@ -31,7 +31,7 @@ export default function PhaserView({ scene, mode = 'fit', registry = {}, onReady
       scene: [scene],
     });
     game.current = g;
-    if (process.env.NODE_ENV !== 'production') window.__phaserGame = g;
+    if (import.meta.env.DEV) window.__phaserGame = g;
     onReadyRef.current?.(g);
     return () => {
       g.destroy(true);

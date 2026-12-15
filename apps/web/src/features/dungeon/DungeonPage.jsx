@@ -1,83 +1,87 @@
 import { useState } from 'react';
-import { WAVES_PER_MAP, WAVES_PER_CYCLE, RARITY_COLOR } from '@pwd/shared/constants';
-import { MAPS, cycleName, rewardMultiplier, buildWave } from '@pwd/game-rules';
+import { RARITY_COLOR } from '@pwd/shared/constants';
+import { MAPS } from '@pwd/game-rules';
 import { usePlayer } from '../../state/PlayerContext.jsx';
+import { api } from '../../services/api.js';
 import { Button, Panel, PixelIcon } from '../../components/ui.jsx';
 import { monsterImage } from '../../game/sprites/pixelArt.js';
 
 const hex = (c, a = '') => `#${c.toString(16).padStart(6, '0')}${a}`;
 
-/** Dungeon (UI 7): world map; [เริ่มที่นี่] opens the Checkpoint picker with that map selected (UI 2.12). */
-export default function DungeonWindow({ open }) {
-  const { player } = usePlayer();
-  const latest = player.latestCheckpoint;
-  const here = player.run ? Math.floor((player.run.current.wave - 1) / WAVES_PER_MAP) * WAVES_PER_MAP + 1 : 1;
-  const [cycle, setCycle] = useState(Math.floor((latest - 1) / WAVES_PER_CYCLE));
-  const [startWave, setStartWave] = useState(latest);
+/**
+ * Dungeon (UI v5.0 6): 5 maps, all open. A Normal / 💀 Nightmare switch on top; each map farms something
+ * different. [▶ Farm Here] switches at once (no confirm, no cost) and always starts Stage 1.
+ * Nightmare of a map opens after its Normal Stage 10 is cleared.
+ */
+export default function DungeonWindow({ close }) {
+  const { player, act } = usePlayer();
+  const [nightmare, setNightmare] = useState(player.map.nightmare);
+  const [busy, setBusy] = useState(false);
+  const here = player.map;
 
-  const sel = (startWave - 1) % WAVES_PER_CYCLE;
-  const selMap = MAPS[Math.floor(sel / WAVES_PER_MAP)];
-  const preview = [...new Map([...buildWave(startWave, 1), ...buildWave(startWave + 9, 1), ...buildWave(startWave + 49, 1)].map((m) => [m.id + m.kind, m])).values()].slice(0, 7);
-  const run = player.run;
+  const enter = async (mapIndex) => {
+    setBusy(true);
+    const ok = await act(() => api.startRun(mapIndex, nightmare));
+    setBusy(false);
+    if (ok) close();
+  };
 
   return (
     <div className="h-full flex flex-col">
-      <div className="flex items-center gap-2 px-3 pt-2">
-        {Array.from({ length: Math.max(2, player.cycles) }, (_, c) => (
-          <Button key={c} size="sm" color={cycle === c ? (c ? 'red' : 'orange') : 'dark'} disabled={c >= player.cycles} onClick={() => setCycle(c)} title={c >= player.cycles ? 'ปลดล็อกเมื่อผ่าน Wave 250' : ''}>
-            {c >= player.cycles && <PixelIcon name="lock" size={10} className="mr-1" />}{cycleName(c)}
-          </Button>
-        ))}
-        <span className="ml-auto font-pixel text-xs text-slate-300">Best: Wave <span className="text-amber-300">{player.bestWave}</span></span>
+      <div className="flex items-center gap-2 px-3 pt-3">
+        <Button size="sm" color={nightmare ? 'dark' : 'green'} onClick={() => setNightmare(false)}>Normal</Button>
+        <Button size="sm" color={nightmare ? 'red' : 'dark'} onClick={() => setNightmare(true)}>💀 Nightmare</Button>
+        <span className={`ml-3 text-xs ${nightmare ? 'text-rose-300' : 'text-slate-300'}`}>
+          {nightmare
+            ? '⚠ Extreme difficulty — High-end Epic + Legendary/Mythic squad recommended · Drops Epic–Mythic'
+            : 'Normal: Equal difficulty across all 5 maps · Drops max Rare · Stage 8 Mini-Boss / Stage 10 Boss'}
+        </span>
       </div>
 
-      {/* World map (UI 7.1) */}
-      <div className="flex-1 min-h-0 flex items-center justify-center px-6">
-        <div className="relative w-full max-w-4xl">
-          <div className="absolute left-8 right-8 top-1/2 h-1.5 bg-[repeating-linear-gradient(90deg,#fde68a_0_10px,transparent_10px_18px)] opacity-50" />
-          <div className="relative grid grid-cols-5 gap-3">
-            {MAPS.map((m, i) => {
-              const first = cycle * WAVES_PER_CYCLE + i * WAVES_PER_MAP + 1;
-              const cleared = player.bestWave >= first + WAVES_PER_MAP - 1;
-              const unlocked = player.checkpoints.includes(first);
-              const icons = `${cleared ? '✅' : first === latest ? '📍' : unlocked ? '🚩' : '🔒'}${first === here && run ? '🚶' : ''}`;
-              return (
-                <button
-                  key={m.id} type="button" disabled={!unlocked} onClick={() => setStartWave(first)}
-                  className={`px-panel p-2 flex flex-col items-center gap-1 transition-transform ${first === startWave ? '-translate-y-2 border-amber-300!' : ''} ${unlocked ? 'hover:-translate-y-1' : 'brightness-50 grayscale'}`}
-                  style={{ backgroundColor: '#17142a', backgroundImage: `linear-gradient(180deg, ${hex(m.sky[0], cycle ? '55' : 'aa')}, ${hex(m.ground, cycle ? '66' : 'cc')})` }}
-                >
-                  <span className="text-3xl">{m.icon}</span>
-                  <span className="text-sm font-bold text-white drop-shadow-[1px_1px_0_#000]">{m.name}</span>
-                  <span className="font-pixel text-[10px] text-white drop-shadow-[1px_1px_0_#000]">W{first}</span>
-                  <span className="text-lg">{icons}</span>
-                </button>
-              );
-            })}
-          </div>
-          <p className="text-center text-[10px] text-slate-400 mt-2">✅ ผ่านแล้ว · 📍 Checkpoint ล่าสุด · 🔒 ยังไม่ปลดล็อก · 🚶 ทีมอยู่ตรงนี้</p>
-        </div>
+      <div className="flex-1 min-h-0 grid grid-cols-5 gap-3 p-3 overflow-y-auto scroll-thin">
+        {MAPS.map((m, i) => {
+          const open = !nightmare || player.nightmareOpen[i];
+          const farming = here.index === i && here.nightmare === nightmare;
+          const monsters = [...m.monsters.map((d) => ({ ...d, kind: 'normal', nightmare })), { ...m.miniBoss, kind: 'mini', nightmare }, { ...m.boss, kind: 'boss', nightmare }];
+          return (
+            <div key={m.id}
+              className={`px-panel p-2.5 flex flex-col gap-2 ${farming ? 'border-amber-300!' : ''} ${open ? '' : 'brightness-75'}`}
+              style={{ backgroundColor: '#17142a', backgroundImage: `linear-gradient(180deg, ${hex(m.sky[0], nightmare ? '55' : 'aa')}, #17142a 70%)` }}>
+              <div className="flex items-center gap-2">
+                <span className="text-3xl">{m.icon}</span>
+                <div className="min-w-0">
+                  <div className="font-pixel text-[10px] text-slate-300">MAP {i + 1}</div>
+                  <div className="text-sm font-bold text-white drop-shadow-[1px_1px_0_#000] truncate">{m.name}</div>
+                </div>
+              </div>
+              <div className="text-xs text-amber-200 bg-black/40 px-2 py-1">{m.farmIcon} {m.farmText}</div>
+              <div className="flex items-end gap-1 justify-center flex-wrap min-h-[52px]">
+                {monsters.map((d) => (
+                  <img key={d.id + d.kind} src={monsterImage(d)} alt={d.name} title={`${d.name}${d.kind === 'boss' ? ' (Stage 10 Boss)' : d.kind === 'mini' ? ' (Stage 8 Mini-Boss)' : ''}`} className="pixelated"
+                    style={{ width: d.kind === 'boss' ? 44 : d.kind === 'mini' ? 36 : 26 }} />
+                ))}
+              </div>
+              <div className="text-[10px] font-pixel" style={{ color: RARITY_COLOR[nightmare ? 'epic' : 'rare'] }}>
+                Drops: {nightmare ? 'Rare – Mythic' : 'Common – Rare'}
+              </div>
+              {nightmare && (
+                <div className={`text-[11px] flex items-center gap-1 ${open ? 'text-emerald-300' : 'text-slate-400'}`}>
+                  {open ? '✅ Nightmare unlocked' : <><PixelIcon name="lock" size={10} />Clear Normal Stage 10 first</>}
+                </div>
+              )}
+              <div className="flex-1" />
+              {farming && <div className="text-center font-pixel text-[11px] text-amber-300 animate-pulse">🚶 Farming Here</div>}
+              <Button color={nightmare ? 'red' : 'orange'} disabled={!open || busy || !player.team.length || farming} onClick={() => enter(i)}>
+                ▶ Farm Here
+              </Button>
+            </div>
+          );
+        })}
       </div>
 
-      <div className="px-4 flex items-end gap-2 justify-center pb-1">
-        <span className="text-xs text-slate-400 mr-2 self-center">มอนสเตอร์ใน {selMap.name}:</span>
-        {preview.map((m) => (
-          <div key={m.id + m.kind} className="flex flex-col items-center" title={m.name}>
-            <img src={monsterImage(m)} alt={m.name} className="pixelated" style={{ width: m.kind === 'boss' ? 52 : m.kind === 'mini' ? 42 : 32 }} />
-            <span className="text-[9px] font-pixel" style={{ color: m.kind === 'boss' ? RARITY_COLOR.mythic : m.kind === 'mini' ? RARITY_COLOR.legendary : '#cbd5e1' }}>{m.kind === 'normal' ? '' : m.kind === 'boss' ? 'BOSS' : 'MINI'}</span>
-          </div>
-        ))}
-      </div>
-
-      <Panel className="m-3 mt-1 px-4 py-2 flex items-center gap-4">
-        <div className="text-sm">
-          <div>เลือก: {selMap.icon} {selMap.name} <span className="font-pixel text-amber-300">(Wave {startWave})</span> · ตัวคูณรางวัล x{rewardMultiplier(startWave).toFixed(1)}</div>
-          {run && <div className="text-xs text-rose-300">⚠ Run ปัจจุบันจะจบ และบัฟทั้งหมดจะหาย</div>}
-        </div>
-        <div className="flex-1" />
-        <Button color="orange" size="lg" disabled={!player.team.length} onClick={() => open('checkpoint', { wave: startWave })}>▶ เริ่มที่นี่</Button>
+      <Panel className="m-3 mt-0 px-4 py-2 text-xs text-slate-300">
+        Switch maps instantly, free · Always starts at Stage 1 with full HP · Stage 10 clear or team wipe → Farm Summary, then Stage 1 again on the same map
       </Panel>
-
     </div>
   );
 }

@@ -5,8 +5,8 @@ import { itemStats } from '../data/items.js';
 const BASE = { hp: 600, atk: 60, def: 30, spd: 100 };
 
 /**
- * Final combat stats of a hero instance (before Run Buffs).
- * hero: { heroId, level, plus, equip: { weapon, armor } }, items: Map uid -> item
+ * Final combat stats of a hero instance, gear included.
+ * hero: { heroId, level, plus, equip: { weapon, hat, shirt, pants, shoes } }, items: Map uid -> item
  */
 export function heroStats(hero, items = new Map()) {
   const def = getHeroDef(hero.heroId);
@@ -20,6 +20,8 @@ export function heroStats(hero, items = new Map()) {
     spd: Math.round(BASE.spd * cls.mult.spd * (1 + 0.04 * Object.keys(RARITY_STAT_MULT).indexOf(def.rarity))),
     crit: cls.crit,
     critDmg: cls.critDmg,
+    critRes: 0, // v5.0: lowers the enemy's crit chance
+    eva: cls.eva ?? 0, // v5.0: % chance to dodge a hit
   };
   for (const slot of ITEM_SLOTS) {
     const item = hero.equip?.[slot] && items.get(hero.equip[slot]);
@@ -30,6 +32,6 @@ export function heroStats(hero, items = new Map()) {
 }
 
 /** One number to compare heroes in lists. */
-export const powerScore = (s) => Math.round(s.hp / 8 + s.atk * 2.2 + s.def * 1.5 + s.spd * 1.2 + s.crit * 3);
+export const powerScore = (s) => Math.round(s.hp / 8 + s.atk * 2.2 + s.def * 1.5 + s.spd * 1.2 + s.crit * 3 + (s.critRes ?? 0) * 1.5 + (s.eva ?? 0) * 6);
 
 export const heroRow = (heroId) => CLASS_INFO[getHeroDef(heroId).class].row;

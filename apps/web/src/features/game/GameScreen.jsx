@@ -1,30 +1,27 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { DEFEAT_SCREEN_MS, AUTO_RESTART_MS, HEARTBEAT_EVERY_MS } from '@pwd/shared/constants';
-import { HERO_CATALOG, canUseWeapon, getHeroDef, itemStats } from '@pwd/game-rules';
+import { HEARTBEAT_EVERY_MS, SUMMARY_SHOW_MS, STAGES_PER_RUN } from '@pwd/shared/constants';
+import { HERO_CATALOG, MAPS, canWear, getHeroDef, itemStats } from '@pwd/game-rules';
 import { usePlayer } from '../../state/PlayerContext.jsx';
 import { api } from '../../services/api.js';
 import PhaserView from '../../game/PhaserView.jsx';
 import WaveRunScene from '../../game/scenes/WaveRunScene.js';
 import { Button, Modal, Window, MENUS } from '../../components/ui.jsx';
 import {
-  TopBar, StatusRow, WavePanel, ShopButton, LeftPanel, HeroCards, EpicToast, DefeatOverlay, PlayOverlay, PausedModal,
-  useToasts, itemToast, isEpicPlus,
+  TopBar, StagePanel, ShopButton, LeftPanel, HeroCards, EpicToast, FarmSummary, useToasts, itemToast, isEpicPlus, summaryText,
 } from './Hud.jsx';
-import BuffPicker from './BuffPicker.jsx';
 import SettingsModal from '../lobby/SettingsModal.jsx';
 import HeroesWindow from '../heroes/HeroesPage.jsx';
 import BagWindow from '../bag/BagWindow.jsx';
 import DungeonWindow from '../dungeon/DungeonPage.jsx';
-import CheckpointPicker from '../dungeon/CheckpointPicker.jsx';
 import BlacksmithWindow from '../blacksmith/BlacksmithPage.jsx';
 import ShopWindow from '../shop/ShopPage.jsx';
 import MarketWindow from '../market/MarketPage.jsx';
 
 const WINDOWS = { heroes: HeroesWindow, bag: BagWindow, dungeon: DungeonWindow, blacksmith: BlacksmithWindow, shop: ShopWindow, market: MarketWindow };
-const SEEN_CP = 'pwd.seenCheckpoint';
-const itemScore = (it) => Object.entries(itemStats(it)).reduce((s, [k, v]) => s + v * ({ hp: 0.1, crit: 2 }[k] ?? 1), 0);
+const SEEN_NM = 'pwd.seenNightmare';
+const itemScore = (it) => Object.entries(itemStats(it)).reduce((s, [k, v]) => s + v * ({ hp: 0.1, crit: 2, critRes: 1.5, eva: 4 }[k] ?? 1), 0);
 
-/** Heroes badge: a new hero, or a new item better than what a team hero wears (UI 2.7). */
+/** Heroes badge: a new hero, or a new item better than what a team hero wears (UI 2.3). */
 function betterNewItem(player) {
   const items = new Map(player.items.map((i) => [i.uid, i]));
   const fresh = player.items.filter((i) => i.isNew);
@@ -34,63 +31,69 @@ function betterNewItem(player) {
     if (!h) return false;
     const cls = getHeroDef(h.heroId).class;
     return fresh.some((it) => {
-      if (it.slot === 'weapon' && !canUseWeapon(cls, it.kind)) return false;
+      if (!canWear(cls, it)) return false;
       const cur = items.get(h.equip[it.slot]);
       return !cur || itemScore(it) > itemScore(cur);
     });
   });
 }
 
+/** Number of maps whose Nightmare is open (for the Dungeon badge). */
+const nightmareCount = (player) => player.nightmareOpen.filter(Boolean).length;
+
 /**
- * The battle is the home screen (UI v4.1 2.1): Top Bar; left column = 5 menu buttons + buff panel;
- * centre = status boxes, the 8:3 battle (640×240 ×2) and the hero cards; right column = WAVE box,
- * speed / AUTO and the big SHOP button. Menus open as windows over the centre column (UI 4).
- * The Run only plays while the tab is visible (GDD v4.1 9): a heartbeat every 2 s, pause when hidden.
+ * The battle is the home screen (UI v5.0 2.1): Top Bar; left = 5 big menu buttons; centre = the 8:3 battle
+ * (640×240 ×2) and the hero cards; right = STAGE box and the big SHOP button. Menus open as windows over the
+ * centre column. The Run loops Stage 1 → 10 of one map at 1.5x; at the end a farm summary shows for ~4 s.
+ * Switching tabs does not pause (GDD v5.0 9); closing the page does (pagehide), and reopening resumes.
  */
 export default function GameScreen() {
   const { player, act, refresh, serverNow, notify } = usePlayer();
   const [win, setWin] = useState(null); // { id, arg }
   const [hud, setHud] = useState(null);
-  const [defeat, setDefeat] = useState(null);
-  const [defeatAlert, setDefeatAlert] = useState(false);
-  const [buffShown, setBuffShown] = useState(true);
-  const [checkpoint, setCheckpoint] = useState(null); // { wave } when the picker is open
+  const [summary, setSummary] = useState(null);
   const [modal, setModal] = useState(null);
-  const [busy, setBusy] = useState(false);
   const [toasts, pushToasts] = useToasts(3000);
+  const [winToast, setWinToast] = useState(null);
   const winRef = useRef(win);
   winRef.current = win;
   const playerRef = useRef(player);
   playerRef.current = player;
-  const hudRef = useRef(hud);
-  hudRef.current = hud;
   const bagWarned = useRef(0);
-  const seenAutoPick = useRef(null);
+  const shownSummary = useRef(player.lastSummary?.runId ?? null);
 
-  // Heartbeat: every request tells the server the tab is open; a hidden tab pauses the Run at once.
+  // Heartbeat every 2 s (background tabs get throttled, which is fine: the server waits 3 min).
+  // Opening the page resumes a Run that was paused when the page was closed.
   useEffect(() => {
-    const id = setInterval(() => { if (document.visibilityState === 'visible') refresh(); }, HEARTBEAT_EVERY_MS);
-    const onVis = () => {
-      if (document.visibilityState === 'hidden') api.pauseRun({ keepalive: true }).catch(() => {});
-      else refresh();
-    };
+    if (playerRef.current.run?.paused) api.resumeRun().then(() => refresh()).catch(() => {});
+    const id = setInterval(() => refresh(), HEARTBEAT_EVERY_MS);
     const onHide = () => api.pauseRun({ keepalive: true }).catch(() => {});
-    document.addEventListener('visibilitychange', onVis);
+    const onShow = (e) => { if (e.persisted) api.resumeRun().then(() => refresh()).catch(() => {}); };
     window.addEventListener('pagehide', onHide);
-    return () => { clearInterval(id); document.removeEventListener('visibilitychange', onVis); window.removeEventListener('pagehide', onHide); };
+    window.addEventListener('pageshow', onShow);
+    return () => { clearInterval(id); window.removeEventListener('pagehide', onHide); window.removeEventListener('pageshow', onShow); };
   }, [refresh]);
 
-  // AUTO picked a buff (GDD v4.0 4.5): a small toast "AUTO เลือก: …" (UI 3).
-  const autoPicks = player.run?.autoPicks ?? [];
-  const lastPick = autoPicks.at(-1);
+  // Farm summary of a Run that just ended (UI v5.0 2.8): a banner over the battle, or a small toast in the open window.
+  // The player object is replaced on every heartbeat, so the hide timers live in their own effects (keyed by Run id).
+  const last = player.lastSummary;
   useEffect(() => {
-    if (!lastPick) return;
-    const key = `${player.run.id}:${lastPick.wave}`;
-    if (seenAutoPick.current === null) { seenAutoPick.current = key; return; }
-    if (seenAutoPick.current === key) return;
-    seenAutoPick.current = key;
-    pushToasts([{ text: `AUTO เลือก: ${lastPick.buff.icon} ${lastPick.buff.name}`, color: '#4ade80' }]);
-  }, [lastPick, player.run?.id, pushToasts]);
+    if (!last || shownSummary.current === last.runId) return;
+    shownSummary.current = last.runId;
+    if (last.reason === 'switch' && last.gold === 0 && last.items.length === 0) return;
+    if (winRef.current) setWinToast({ text: summaryText(last), key: last.runId, color: last.reason === 'cleared' ? '#fbbf24' : last.reason === 'wiped' ? '#f87171' : '#93c5fd' });
+    else setSummary({ ...last, key: last.runId });
+  }, [last]);
+  useEffect(() => {
+    if (!summary) return undefined;
+    const t = setTimeout(() => setSummary(null), SUMMARY_SHOW_MS);
+    return () => clearTimeout(t);
+  }, [summary?.key]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!winToast) return undefined;
+    const t = setTimeout(() => setWinToast(null), SUMMARY_SHOW_MS);
+    return () => clearTimeout(t);
+  }, [winToast?.key]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const onReady = useCallback((game) => {
     game.events.on('hud', (h) => queueMicrotask(() => setHud(h)));
@@ -100,53 +103,41 @@ export default function GameScreen() {
       const bag = playerRef.current.bag;
       if (loot.items.length && bag.used >= bag.max && Date.now() - (bagWarned.current ?? 0) > 30_000) {
         bagWarned.current = Date.now();
-        notify('Bag เต็ม — ไอเทมใหม่ถูกแปลงเป็น Gold', 'info');
+        notify('Bag full — new items are converted to Gold', 'info');
       }
     }));
-    game.events.on('buffWave', () => setTimeout(refresh, 400));
-    game.events.on('defeat', ({ wave }) => {
-      const p = playerRef.current;
-      const t = p.run?.totals ?? { gold: 0, weapons: 0, armors: 0 };
-      const h = hudRef.current;
-      const wait = p.auto ? AUTO_RESTART_MS : DEFEAT_SCREEN_MS;
-      queueMicrotask(() => {
-        if (winRef.current) {
-          setDefeatAlert(true);
-          setTimeout(() => setDefeatAlert(false), 3000);
-        }
-        setDefeat({
-          wave,
-          gold: t.gold + (h?.unsyncedGold ?? 0),
-          weapons: t.weapons + (h?.unsyncedWeapons ?? 0),
-          armors: t.armors + (h?.unsyncedArmors ?? 0),
-          restartAt: p.auto ? Date.now() + wait : null,
-        });
-      });
-      // The server ends the Run after the defeat screen; AUTO starts Wave 1 two seconds after the wipe (GDD v4.0 4.1).
-      setTimeout(async () => { await refresh(); setDefeat(null); }, wait + 200);
-    });
+    // The server keeps the summary and starts Stage 1 right after (RUN_RESTART_MS): fetch it then.
+    game.events.on('runEnd', () => { setTimeout(refresh, 300); setTimeout(refresh, 1800); });
   }, [refresh, pushToasts, notify]);
 
   const idleTeam = useMemo(() => player.team.map((uid) => player.heroes.find((h) => h.uid === uid)?.heroId).filter(Boolean), [player.team, player.heroes]);
   const registry = useMemo(() => ({ run: player.run, idleTeam, serverNow, quality: player.settings.graphics }), [player.run, idleTeam, serverNow, player.settings.graphics]);
 
-  // A new buff choice (AUTO off) pops up again even if the previous one was minimized.
-  const offer = player.run?.offer ?? null;
-  useEffect(() => { if (offer) setBuffShown(true); }, [offer?.wave]); // eslint-disable-line react-hooks/exhaustive-deps
-
+  // Minimum 1 Hero Rule (GDD v5.2 4.4): with 0 heroes in the team, Heroes stays open and every other screen is locked.
+  const teamEmpty = player.team.length === 0;
+  const LOCK_MSG = 'Assign at least 1 hero to your team before leaving this screen.';
   const open = useCallback((id, arg = null) => {
-    if (id === 'checkpoint') { setWin(null); setCheckpoint({ wave: arg?.wave }); return; }
+    if (!playerRef.current.team.length) {
+      if (id === 'heroes') setWin({ id, arg });
+      else notify(LOCK_MSG);
+      return;
+    }
     setWin((w) => (w?.id === id && !arg ? null : { id, arg }));
-    if (id === 'dungeon') localStorage.setItem(SEEN_CP, String(playerRef.current.latestCheckpoint));
-  }, []);
-  const close = useCallback(() => setWin(null), []);
+    if (id === 'dungeon') localStorage.setItem(SEEN_NM, String(nightmareCount(playerRef.current)));
+  }, [notify]);
+  const close = useCallback(() => {
+    if (!playerRef.current.team.length) { notify(LOCK_MSG); return; }
+    setWin(null);
+  }, [notify]);
+  // Reopening the game with an empty team (the tab was closed meanwhile) lands in Heroes.
+  useEffect(() => { if (teamEmpty && win?.id !== 'heroes') setWin({ id: 'heroes', arg: null }); }, [teamEmpty, win?.id]);
 
   const next = player.nextSlot;
   const badges = {
     heroes: player.heroes.some((h) => h.isNew) || betterNewItem(player),
     bag: player.items.some((i) => i.isNew),
-    dungeon: player.latestCheckpoint > Number(localStorage.getItem(SEEN_CP) ?? 1),
-    blacksmith: player.heroes.some((h) => h.duplicates > 0 && h.plus < 10) || Boolean(next && player.bestWave >= next.wave && player.gold >= next.cost),
+    dungeon: nightmareCount(player) > Number(localStorage.getItem(SEEN_NM) ?? 0),
+    blacksmith: player.heroes.some((h) => h.duplicates > 0 && h.plus < 10) || Boolean(next && player.gold >= next.cost),
     market: false,
   };
 
@@ -154,78 +145,61 @@ export default function GameScreen() {
   const liveHud = sameRun ? hud : null;
   const gold = player.gold + (liveHud?.unsyncedGold ?? 0);
   const alive = liveHud ? `${liveHud.heroes.filter((h) => h.hp > 0).length}/${liveHud.heroes.length}` : `${player.team.length}/${player.team.length}`;
-  const waveTag = `W${liveHud?.wave ?? 1} ▶ ${liveHud?.mapName ?? 'ป่าแห่งเงา'}`;
-
-  const pick = (buffId, replace) => act(() => api.pickBuff(buffId, replace));
-  const play = async () => {
-    setBusy(true);
-    await act(() => api.startRun(1));
-    setBusy(false);
-  };
-  const resume = async () => {
-    setBusy(true);
-    await act(() => api.resumeRun());
-    setBusy(false);
-  };
+  const runMap = MAPS[player.run?.mapIndex ?? player.map.index];
+  const waveTag = `Stage ${liveHud?.wave ?? 1}/${STAGES_PER_RUN} ▶ ${runMap.name} (${(player.run?.nightmare ?? player.map.nightmare) ? 'Nightmare' : 'Normal'})`;
 
   const menu = win && MENUS.find((m) => m.id === win.id);
   const Content = win && WINDOWS[win.id];
-  const showPicker = offer && buffShown && !win;
 
   return (
     <div className="relative h-full w-full overflow-hidden bg-ink flex flex-col">
       <TopBar player={player} gold={gold} onProfile={() => setModal('profile')} onGold={() => open('market', { tab: 'topup' })} onSettings={() => setModal('settings')} />
       <div className="flex-1 min-h-0 flex">
-        <LeftPanel open={win?.id} badges={badges} onOpen={open} held={player.run?.held ?? []} shattering={Boolean(defeat)}
-          bell={Boolean(offer) && !showPicker} onBell={() => { setWin(null); setBuffShown(true); }} />
+        <LeftPanel open={win?.id} badges={badges} onOpen={open} locked={teamEmpty} />
 
-        <div className="relative flex-1 min-w-0 flex flex-col gap-2 p-2">
-          <StatusRow player={player} hud={liveHud} />
-          <div className="relative w-full battle-box bg-black" style={{ aspectRatio: '8 / 3', maxHeight: 'calc(100% - clamp(52px,7.4vh,80px) - clamp(130px,18.5vh,200px) - 16px)' }}>
+        <div className="relative flex-1 min-w-0 flex flex-col justify-center gap-2 p-2">
+          <div className="relative w-full battle-box bg-black" style={{ aspectRatio: '8 / 3', maxHeight: 'calc(100% - clamp(130px,18.5vh,200px) - 8px)' }}>
             <PhaserView scene={WaveRunScene} mode="fit" registry={registry} onReady={onReady} className="absolute inset-0" />
             <EpicToast toasts={toasts} />
-            {!player.run && !defeat && <PlayOverlay busy={busy} onPlay={play} onCheckpoint={() => open('checkpoint')} />}
-            {!win && <DefeatOverlay defeat={defeat} />}
+            {!win && <FarmSummary summary={summary} />}
           </div>
           <HeroCards hud={liveHud} player={player} onCard={(uid) => open('heroes', { uid })} onLocked={() => open('blacksmith', { tab: 'slots' })} />
 
           {menu && (
             <div className="absolute z-30 inset-0">
-              <Window menu={menu} onClose={close} waveTag={waveTag} alive={alive} alert={defeatAlert ? 'พ่ายแพ้ → Wave 1' : null}>
+              <Window menu={menu} onClose={close} waveTag={waveTag} alive={alive} alert={winToast}>
                 <Content key={JSON.stringify(win.arg)} arg={win.arg} open={open} close={close} />
               </Window>
             </div>
           )}
-          {showPicker && <BuffPicker offer={offer} held={player.run.held} onPick={pick} onSkip={() => pick(null)} onClose={() => setBuffShown(false)} />}
         </div>
 
         <div className="w-[clamp(170px,15.6vw,300px)] shrink-0 flex flex-col gap-2 p-2 bg-[#120f22] border-l-2 border-black">
-          <WavePanel hud={liveHud} player={player} onSpeed={(s) => act(() => api.runSpeed(s))} onAuto={(a) => act(() => api.setAuto(a))} />
+          <StagePanel hud={liveHud} player={player} />
           <div className="flex-1" />
-          <ShopButton active={win?.id === 'shop'} onClick={() => open('shop')} />
+          <ShopButton active={win?.id === 'shop'} onClick={() => open('shop')} disabled={teamEmpty} />
         </div>
       </div>
 
-      {checkpoint && <CheckpointPicker initialWave={checkpoint.wave} onClose={() => setCheckpoint(null)} />}
       <SettingsModal open={modal === 'settings'} onClose={() => setModal(null)} />
       <ProfileModal open={modal === 'profile'} onClose={() => setModal(null)} player={player} />
-      <PausedModal run={player.run} busy={busy} onResume={resume} />
     </div>
   );
 }
 
-/** Profile (UI 2.3): Best Wave, Collection, Wallet. */
+/** Profile: farm record, Collection, Wallet. */
 function ProfileModal({ open, onClose, player }) {
   const owned = new Set(player.heroes.map((h) => h.heroId)).size;
   return (
     <Modal open={open} onClose={onClose} title={player.name} className="w-full max-w-sm">
       <div className="flex flex-col gap-2 text-sm">
-        <div className="flex justify-between"><span className="text-slate-400">Best Wave</span><span className="font-pixel text-amber-300">{player.bestWave}</span></div>
+        <div className="flex justify-between"><span className="text-slate-400">Stage 10 clears</span><span className="font-pixel text-amber-300">{player.stats.clears}</span></div>
+        <div className="flex justify-between"><span className="text-slate-400">Nightmare unlocked</span><span className="font-pixel text-rose-300">{nightmareCount(player)} / {MAPS.length}</span></div>
         <div className="flex justify-between"><span className="text-slate-400">Collection</span><span className="font-pixel">{owned} / {HERO_CATALOG.length}</span></div>
-        <div className="flex justify-between"><span className="text-slate-400">ฮีโร่ทั้งหมด</span><span className="font-pixel">{player.heroes.length}</span></div>
-        <div className="flex justify-between"><span className="text-slate-400">ช่องทีม</span><span className="font-pixel">{player.teamSlots} / 8</span></div>
-        <Button color="gold" disabled title="Phase 3">เชื่อม Wallet (Phase 3)</Button>
-        <Button color="dark" onClick={onClose}>ปิด</Button>
+        <div className="flex justify-between"><span className="text-slate-400">Heroes owned</span><span className="font-pixel">{player.heroes.length}</span></div>
+        <div className="flex justify-between"><span className="text-slate-400">Team slots</span><span className="font-pixel">{player.teamSlots} / 6</span></div>
+        <Button color="gold" disabled title="Phase 3">Connect Wallet (Phase 3)</Button>
+        <Button color="dark" onClick={onClose}>Close</Button>
       </div>
     </Modal>
   );

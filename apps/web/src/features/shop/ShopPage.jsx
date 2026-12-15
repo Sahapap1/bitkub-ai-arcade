@@ -31,7 +31,7 @@ function SummonReveal({ heroes, onDone, onHeroes }) {
               <img src={heroImage(h.heroId)} alt={def.name} className={`pixelated w-20 h-20 ${rank(def.rarity) >= 3 ? 'animate-glow' : ''}`} />
               <span className="font-pixel text-[10px]" style={{ color }}>{RARITY_LABEL[def.rarity]}</span>
               <span className="text-xs text-center leading-tight">{def.name}</span>
-              <span className="text-[10px] text-slate-400">{CLASS_INFO[def.class].label}{h.duplicate ? ' · ซ้ำ → ใช้ตีบวกที่ Blacksmith ได้' : ' · ใหม่!'}</span>
+              <span className="text-[10px] text-slate-400">{CLASS_INFO[def.class].label}{h.duplicate ? ' · Dupe → Use to Enhance' : ' · New!'}</span>
             </div>
           );
         })}
@@ -39,8 +39,8 @@ function SummonReveal({ heroes, onDone, onHeroes }) {
       <div className="flex gap-2">
         {shown < heroes.length ? <Button color="dark" onClick={() => setShown(heroes.length)}>Skip ▶▶</Button> : (
           <>
-            <Button color="purple" onClick={onDone}>สุ่มอีก</Button>
-            <Button color="blue" onClick={onHeroes}>ไปหน้า Heroes</Button>
+            <Button color="purple" onClick={onDone}>Summon Again</Button>
+            <Button color="blue" onClick={onHeroes}>Go to Heroes</Button>
           </>
         )}
       </div>
@@ -67,7 +67,7 @@ export default function ShopWindow({ open }) {
     <div className="h-full flex gap-3 p-3">
       <Panel className="w-40 shrink-0 p-2 flex flex-col gap-1.5">
         {[['standard', 'Standard'], ['event', 'Event 🔥'], ['rateup', 'Rate-Up']].map(([id, label]) => (
-          <Button key={id} size="sm" color={banner === id ? 'purple' : 'dark'} disabled={id !== 'standard'} title={id !== 'standard' ? 'เร็วๆ นี้' : ''} onClick={() => setBanner(id)}>▸ {label}</Button>
+          <Button key={id} size="sm" color={banner === id ? 'purple' : 'dark'} disabled={id !== 'standard'} title={id !== 'standard' ? 'Coming soon' : ''} onClick={() => setBanner(id)}>▸ {label}</Button>
         ))}
       </Panel>
       <Panel className="flex-1 p-4 flex flex-col items-center justify-center gap-3 relative overflow-hidden" style={{ background: 'radial-gradient(circle at 50% 40%, #6d28d9aa, #17142a 70%)' }}>
@@ -76,28 +76,28 @@ export default function ShopWindow({ open }) {
         </div>
         <div className="text-center">
           <div className="font-pixel text-2xl text-violet-200 drop-shadow-[2px_2px_0_#000]">HERO SUMMON</div>
-          <div className="text-sm text-slate-300">ฮีโร่ทุกตัวเป็น NFT ซื้อขายได้ · ตีบวกสูงยิ่งมีค่า</div>
+          <div className="text-sm text-slate-300">Epic+ heroes are NFTs and can be traded · higher enhance = more value</div>
         </div>
         <div className="w-72">
-          <div className="flex justify-between text-xs mb-1"><span>Pity: อีก {PITY_LIMIT - player.pity} ครั้ง การันตี Epic+</span><span className="font-pixel">{player.pity}/{PITY_LIMIT}</span></div>
+          <div className="flex justify-between text-xs mb-1"><span>{PITY_LIMIT - player.pity} pulls until guaranteed Epic+</span><span className="font-pixel">{player.pity}/{PITY_LIMIT}</span></div>
           <Bar value={player.pity} max={PITY_LIMIT} color="#c084fc" />
         </div>
         <div className="grid grid-cols-2 gap-3">
-          <Button color="purple" size="lg" disabled={busy || player.gold < SUMMON_COST[1]} onClick={() => pull(1)}><span className="flex flex-col items-center"><span>สุ่ม 1 ครั้ง</span><span className="flex items-center gap-1 text-sm"><PixelIcon name="gold" size={14} />{SUMMON_COST[1].toLocaleString()}</span></span></Button>
-          <Button color="purple" size="lg" disabled={busy || player.gold < SUMMON_COST[10]} onClick={() => pull(10)}><span className="flex flex-col items-center"><span>สุ่ม 10 ครั้ง</span><span className="flex items-center gap-1 text-sm"><PixelIcon name="gold" size={14} />{SUMMON_COST[10].toLocaleString()}</span></span></Button>
+          <Button color="purple" size="lg" disabled={busy || player.gold < SUMMON_COST[1]} onClick={() => pull(1)}><span className="flex flex-col items-center"><span>Summon 1</span><span className="flex items-center gap-1 text-sm"><PixelIcon name="gold" size={14} />{SUMMON_COST[1].toLocaleString()}</span></span></Button>
+          <Button color="purple" size="lg" disabled={busy || player.gold < SUMMON_COST[10]} onClick={() => pull(10)}><span className="flex flex-col items-center"><span>Summon 10</span><span className="flex items-center gap-1 text-sm"><PixelIcon name="gold" size={14} />{SUMMON_COST[10].toLocaleString()}</span></span></Button>
         </div>
-        {player.gold < SUMMON_COST[10] && <Button size="sm" color="gold" onClick={() => open('market', { tab: 'topup' })}>{short ? 'Gold ไม่พอ — ' : ''}เติม Gold</Button>}
-        <p className="text-[11px] text-slate-400">สุ่ม 10 ครั้ง การันตี Rare ขึ้นไปอย่างน้อย 1 ตัว · ได้ตัวซ้ำ → ใช้ตีบวกที่ Blacksmith</p>
+        {player.gold < SUMMON_COST[10] && <Button size="sm" color="gold" onClick={() => open('market', { tab: 'topup' })}>{short ? 'Not enough Gold — ' : ''}Top Up Gold</Button>}
+        <p className="text-[11px] text-slate-400">Summon 10 guarantees at least 1 Rare+ · Duplicates → use to enhance at the Blacksmith</p>
       </Panel>
       <Panel className="w-56 shrink-0 p-3">
-        <div className="font-pixel text-sm text-violet-300 mb-2">อัตราการได้</div>
+        <div className="font-pixel text-sm text-violet-300 mb-2">Drop Rates</div>
         {summonRateTable().map(({ rarity, rate }) => (
           <div key={rarity} className="flex justify-between text-sm py-1 border-b border-line/50">
             <span style={{ color: RARITY_COLOR[rarity] }}>{RARITY_LABEL[rarity]}</span>
             <span className="font-pixel text-xs">{(rate * 100).toFixed(1)}%</span>
           </div>
         ))}
-        <p className="text-[11px] text-slate-500 mt-3">จ่ายด้วย Gold อย่างเดียว · ไม่ได้ Epic+ ครบ {PITY_LIMIT} ครั้ง ครั้งถัดไปได้ Epic+ แน่นอน</p>
+        <p className="text-[11px] text-slate-500 mt-3">Gold only · {PITY_LIMIT} pulls without an Epic+ guarantees one on the next pull</p>
       </Panel>
       {reveal && <SummonReveal heroes={reveal} onDone={() => setReveal(null)} onAgain={() => { setReveal(null); }} onHeroes={() => { setReveal(null); open('heroes'); }} />}
     </div>

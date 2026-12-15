@@ -1,36 +1,28 @@
 import {
-  WAVES_PER_MAP, WAVES_PER_CYCLE, MINI_BOSS_EVERY, MAP_MULTIPLIER, NIGHTMARE_MULTIPLIER, WAVE_GROWTH,
-  MINI_BOSS_MULT, MAP_BOSS_MULT, REWARD_PER_MAP, REWARD_PER_CYCLE,
+  STAGE_BASE, STAGE_GROWTH, NIGHTMARE_MULTIPLIER, MINI_BOSS_STAGE, BOSS_STAGE, MINI_BOSS_MULT, MAP_BOSS_MULT,
 } from '@pwd/shared/constants';
 import { createRng, hashSeed, pick } from '@pwd/shared/utils';
 import { MAPS } from '../data/maps.js';
 
-/** Where a wave sits in the endless structure (GDD 4.1 / 5.6). */
-export function waveInfo(wave) {
-  const cycle = Math.floor((wave - 1) / WAVES_PER_CYCLE);
-  const inCycle = ((wave - 1) % WAVES_PER_CYCLE) + 1;
-  const mapIndex = Math.floor((inCycle - 1) / WAVES_PER_MAP);
-  const waveInMap = ((wave - 1) % WAVES_PER_MAP) + 1;
-  const isMapBoss = wave % WAVES_PER_MAP === 0;
-  const isMiniBoss = !isMapBoss && wave % MINI_BOSS_EVERY === 0;
+/**
+ * Where a stage sits (GDD v5.0 3.2). `ctx` = { mapIndex, nightmare } of the Run.
+ * Stage 8 = Mini-Boss, Stage 10 = Map Boss, on every map.
+ */
+export function stageInfo(ctx, stage) {
+  const mapIndex = ctx.mapIndex ?? 0;
   return {
-    wave, cycle, inCycle, mapIndex, waveInMap, isMapBoss, isMiniBoss,
+    stage,
+    mapIndex,
     map: MAPS[mapIndex],
-    mapStartWave: wave - waveInMap + 1,
-    nightmare: cycle > 0,
+    nightmare: Boolean(ctx.nightmare),
+    isMiniBoss: stage === MINI_BOSS_STAGE,
+    isMapBoss: stage === BOSS_STAGE,
   };
 }
 
-/** Enemy_Stat multiplier from GDD 5.6. */
-export function enemyMultiplier(wave) {
-  const { inCycle, mapIndex, cycle } = waveInfo(wave);
-  return (1 + WAVE_GROWTH * inCycle) * MAP_MULTIPLIER ** mapIndex * NIGHTMARE_MULTIPLIER ** cycle;
-}
-
-/** Reward multiplier: +20% per map, x2 per Nightmare cycle (GDD 4.10). */
-export function rewardMultiplier(wave) {
-  const { mapIndex, cycle } = waveInfo(wave);
-  return (1 + REWARD_PER_MAP * mapIndex) * REWARD_PER_CYCLE ** cycle;
+/** Enemy stat multiplier: the same on all 5 maps in Normal (GDD v5.0 3.2), a big jump in Nightmare ⚙️. */
+export function enemyMultiplier(ctx, stage) {
+  return (STAGE_BASE + STAGE_GROWTH * (stage - 1)) * (ctx.nightmare ? NIGHTMARE_MULTIPLIER : 1);
 }
 
 const MONSTER_BASE = { hp: 95, atk: 12, def: 6, spd: 85 };
@@ -42,12 +34,12 @@ const SHAPE_MULT = {
   golem: { hp: 1.5, atk: 1.1, def: 1.4, spd: 0.75 },
 };
 
-function makeMonster(def, kind, wave, extraMult = 1) {
+function makeMonster(def, kind, ctx, stage, extraMult = 1) {
   const s = SHAPE_MULT[def.shape];
   // Boss multipliers (x2.5 / x5) apply fully to HP; ATK uses a softer curve so bosses are walls, not one-shots.
-  const m = enemyMultiplier(wave) * extraMult;
-  const atkM = enemyMultiplier(wave) * extraMult ** 0.6;
-  const nightmare = waveInfo(wave).nightmare;
+  const m = enemyMultiplier(ctx, stage) * extraMult;
+  const atkM = enemyMultiplier(ctx, stage) * extraMult ** 0.6;
+  const nightmare = Boolean(ctx.nightmare);
   return {
     id: def.id, name: def.name, shape: def.shape, color: def.color, kind, nightmare,
     hp: Math.round(MONSTER_BASE.hp * s.hp * m),
@@ -56,15 +48,17 @@ function makeMonster(def, kind, wave, extraMult = 1) {
     spd: Math.round(MONSTER_BASE.spd * s.spd),
     crit: 5,
     critDmg: 150,
+    critRes: 0,
+    eva: def.shape === 'bat' ? 5 : 0,
   };
 }
 
-/** Monsters of a wave. Deterministic for (runSeed, wave). */
-export function buildWave(wave, runSeed) {
-  const info = waveInfo(wave);
-  const rng = createRng(hashSeed(runSeed, wave, 7));
-  const normals = (n) => Array.from({ length: n }, () => makeMonster(pick(rng, info.map.monsters), 'normal', wave));
-  if (info.isMapBoss) return [makeMonster(info.map.boss, 'boss', wave, MAP_BOSS_MULT), ...normals(2)];
-  if (info.isMiniBoss) return [makeMonster(info.map.miniBoss, 'mini', wave, MINI_BOSS_MULT), ...normals(2)];
-  return normals(info.waveInMap <= 20 ? 3 : info.waveInMap <= 40 ? 4 : 5);
+/** Monsters of a stage. Deterministic for (run seed, stage). */
+export function buildStage(ctx, stage, runSeed) {
+  const info = stageInfo(ctx, stage);
+  const rng = createRng(hashSeed(runSeed, stage, 7));
+  const normals = (n) => Array.from({ length: n }, () => makeMonster(pick(rng, info.map.monsters), 'normal', ctx, stage));
+  if (info.isMapBoss) return [makeMonster(info.map.boss, 'boss', ctx, stage, MAP_BOSS_MULT), ...normals(2)];
+  if (info.isMiniBoss) return [makeMonster(info.map.miniBoss, 'mini', ctx, stage, MINI_BOSS_MULT), ...normals(2)];
+  return normals(stage <= 3 ? 3 : stage <= 7 ? 4 : 5);
 }
