@@ -9,7 +9,7 @@ import { reply } from '../player/routes.js';
 const router = Router();
 router.use(requireAuth);
 
-// [▶ เข้าฟาร์มแมพนี้]: switch map / mode, Stage 1 at once (GDD v5.0 4.1). The server picks the seed; the browser replays it.
+// [▶ Farm Here]: switch map / mode, Stage 1 at once (GDD v5.0 4.1). The server picks the seed; the browser replays it.
 router.post('/', validate(startRunSchema), asyncHandler((req, res) => reply(res, (p, now) => {
   startRun(p, req.body, { now, seed: randomInt(2 ** 31), runId: randomId('r') });
 })));

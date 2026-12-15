@@ -5,7 +5,7 @@ import { usePlayer } from '../../state/PlayerContext.jsx';
 import { api } from '../../services/api.js';
 import { Button, Panel, HeroPortrait, Currency, Confirm, PixelIcon } from '../../components/ui.jsx';
 
-const TABS = [['hero', 'ตีบวกฮีโร่'], ['item', 'ตีบวกไอเทม'], ['slots', 'ขยายช่องทีม']];
+const TABS = [['hero', 'Enhance Hero'], ['item', 'Enhance Item'], ['slots', 'Team Slots']];
 const pct = (p) => `${Math.round((ENHANCE_SUCCESS[p] ?? 0) * 100)}%`;
 import { statText } from '../heroes/GearPanel.jsx';
 const rank = (r) => RARITIES.indexOf(r);
@@ -16,7 +16,7 @@ function Outcome({ outcome }) {
   return (
     <div key={outcome.id} className="absolute inset-0 z-20 flex items-center justify-center pointer-events-none">
       <div className={`font-pixel text-5xl animate-pop drop-shadow-[4px_4px_0_#000] ${outcome.success ? 'text-amber-300' : 'text-slate-400 animate-shake'}`}>
-        {outcome.slot ? `ช่องที่ ${outcome.slot} ปลดล็อก!` : outcome.success ? `SUCCESS! +${outcome.plus}` : 'ล้มเหลว'}
+        {outcome.slot ? `Slot ${outcome.slot} unlocked!` : outcome.success ? `SUCCESS! +${outcome.plus}` : 'FAILED'}
       </div>
     </div>
   );
@@ -77,19 +77,19 @@ function HeroEnhance({ player, act, initialUid, setOutcome }) {
           <div className="font-pixel text-2xl text-amber-300">+{target.plus} ▶ +{Math.min(MAX_PLUS, target.plus + 1)}</div>
         </div>
         {!maxed && <div className="text-xs text-emerald-300 text-center">ATK {before.atk} → {after.atk} · HP {before.hp} → {after.hp}</div>}
-        {target.inRun && !maxed && <div className="text-[11px] text-amber-300 text-center">กำลังสู้อยู่ — ตีบวกได้ แต่ +{target.plus} → +{target.plus + 1} ⏳ (Run ถัดไป)</div>}
-        <div className="text-xs text-slate-400">ตัวซ้ำ (ฮีโร่ชนิดเดียวกันที่ไม่อยู่ในทีม):</div>
+        {target.inRun && !maxed && <div className="text-[11px] text-amber-300 text-center">Fighting now — +{target.plus} → +{target.plus + 1} ⏳ (next Run)</div>}
+        <div className="text-xs text-slate-400">Duplicates (same hero, not in the team):</div>
         <div className="flex gap-2 flex-wrap min-h-14">
           {fodders.length ? fodders.map((f) => (
             <HeroPortrait key={f.uid} heroId={f.heroId} size={48} plus={f.plus} level={f.level} selected={f.uid === fodder?.uid} onClick={() => setFodderUid(f.uid)} />
-          )) : <p className="text-sm text-slate-500">ไม่มีตัวซ้ำ — สุ่มเพิ่มที่ Shop</p>}
+          )) : <p className="text-sm text-slate-500">No duplicates — summon more at the Shop</p>}
         </div>
         <div className="grid grid-cols-2 gap-2 text-sm bg-black/30 p-2">
-          <span>โอกาสสำเร็จ</span><span className="font-pixel text-right text-emerald-300">{maxed ? '—' : pct(target.plus)}</span>
-          <span>ค่าใช้จ่าย</span><span className="text-right"><Currency icon="gold" value={cost} className="text-amber-300" /></span>
+          <span>Success rate</span><span className="font-pixel text-right text-emerald-300">{maxed ? '—' : pct(target.plus)}</span>
+          <span>Cost</span><span className="text-right"><Currency icon="gold" value={cost} className="text-amber-300" /></span>
         </div>
-        <p className="text-[11px] text-rose-300">⚠ ตัวซ้ำจะถูกเผา (Burn NFT) แม้ตีไม่สำเร็จ · ล้มเหลว = ระดับคงเดิม · Rarity ไม่เปลี่ยน</p>
-        <Button color="brick" size="lg" disabled={!fodder || maxed || player.gold < cost} onClick={enhance}>{maxed ? 'MAX +10' : '🔨 ตีบวก'}</Button>
+        <p className="text-[11px] text-rose-300">⚠ Duplicate hero is burned even on failure · Failure keeps the level · Rarity never changes</p>
+        <Button color="brick" size="lg" disabled={!fodder || maxed || player.gold < cost} onClick={enhance}>{maxed ? 'MAX +10' : '🔨 Enhance'}</Button>
       </Panel>
     </div>
   );
@@ -120,27 +120,27 @@ function ItemEnhance({ player, act, initialUid, setOutcome }) {
           {items.map((it) => (
             <button key={it.uid} type="button" onClick={() => setUid(it.uid)} className={`text-left text-xs p-1.5 bg-black/40 border-2 ${it.uid === item?.uid ? 'border-white' : 'border-transparent'}`} style={{ color: RARITY_COLOR[it.rarity] }}>
               {itemIcon(it)} {itemName(it)} {it.plus > 0 && <span className={it.plus >= MAX_PLUS ? 'text-amber-300 font-pixel' : 'text-amber-300'}>{it.plus >= MAX_PLUS ? 'MAX' : `+${it.plus}`}</span>}
-              {owner(it.uid) && <span className="block text-[10px] text-slate-400">ใส่อยู่: {getHeroDef(owner(it.uid).heroId).name}</span>}
+              {owner(it.uid) && <span className="block text-[10px] text-slate-400">Worn by: {getHeroDef(owner(it.uid).heroId).name}</span>}
             </button>
           ))}
-          {!items.length && <p className="text-sm text-slate-500 p-3 col-span-full">ยังไม่มี{SLOT_LABEL[slot]} — ไอเทมดรอปจากการสู้</p>}
+          {!items.length && <p className="text-sm text-slate-500 p-3 col-span-full">No {SLOT_LABEL[slot]} yet — items drop from combat</p>}
         </div>
       </Panel>
       <Panel className="w-[380px] shrink-0 p-4 flex flex-col gap-3">
         {item ? (
           <>
             <div className="text-lg" style={{ color: RARITY_COLOR[item.rarity] }}>{itemIcon(item)} {itemName(item)} <span className="font-pixel text-amber-300">+{item.plus} ▶ +{Math.min(MAX_PLUS, item.plus + 1)}</span></div>
-            <div className="text-xs text-slate-300">ตอนนี้: {statText(itemStats(item))}</div>
-            {item.plus < MAX_PLUS && <div className="text-xs text-emerald-300">ถ้าสำเร็จ: {statText(itemStats({ ...item, plus: item.plus + 1 }))}</div>}
+            <div className="text-xs text-slate-300">Now: {statText(itemStats(item))}</div>
+            {item.plus < MAX_PLUS && <div className="text-xs text-emerald-300">On success: {statText(itemStats({ ...item, plus: item.plus + 1 }))}</div>}
             <div className="grid grid-cols-2 gap-2 text-sm bg-black/30 p-2">
-              <span>โอกาสสำเร็จ</span><span className="font-pixel text-right text-emerald-300">{item.plus >= MAX_PLUS ? '—' : pct(item.plus)}</span>
+              <span>Success rate</span><span className="font-pixel text-right text-emerald-300">{item.plus >= MAX_PLUS ? '—' : pct(item.plus)}</span>
               <span>Gold</span><span className="text-right"><Currency icon="gold" value={itemEnhanceGold(item.plus)} className="text-amber-300" /></span>
             </div>
-            <p className="text-[11px] text-slate-400">ใช้ Gold อย่างเดียว · ล้มเหลว = เสีย Gold ไอเทมคงระดับเดิม</p>
-            {inRun && <p className="text-[11px] text-amber-300">ใส่อยู่กับฮีโร่ที่กำลังสู้ — ค่าใหม่มีผลใน Run ถัดไป ⏳</p>}
-            <Button color="brick" size="lg" onClick={enhance} disabled={item.plus >= MAX_PLUS || player.gold < itemEnhanceGold(item.plus)}>{item.plus >= MAX_PLUS ? 'MAX +10' : '🔨 ตีบวก'}</Button>
+            <p className="text-[11px] text-slate-400">Gold only · Failure spends the Gold, item stays the same</p>
+            {inRun && <p className="text-[11px] text-amber-300">Worn by a fighting hero — new stats apply next Run ⏳</p>}
+            <Button color="brick" size="lg" onClick={enhance} disabled={item.plus >= MAX_PLUS || player.gold < itemEnhanceGold(item.plus)}>{item.plus >= MAX_PLUS ? 'MAX +10' : '🔨 Enhance'}</Button>
           </>
-        ) : <p className="text-sm text-slate-500">เลือกไอเทม</p>}
+        ) : <p className="text-sm text-slate-500">Select an item</p>}
       </Panel>
     </div>
   );
@@ -159,14 +159,14 @@ function TeamSlots({ player, act, open, setOutcome }) {
   return (
     <div className="h-full flex flex-col items-center gap-4 p-2 overflow-auto scroll-thin">
       <div className="flex gap-6 text-sm">
-        <span>ช่องทีมปัจจุบัน: <span className="font-pixel text-amber-300">{player.teamSlots} / 8</span></span>
+        <span>Team slots: <span className="font-pixel text-amber-300">{player.teamSlots} / 8</span></span>
       </div>
       <div className="flex gap-2">
         {player.slotUnlocks.map((u) => {
           const have = u.slots <= player.teamSlots;
           const isNext = next?.slots === u.slots;
           return (
-            <div key={u.slots} title={have ? 'มีแล้ว' : `${u.cost.toLocaleString()} Gold`}
+            <div key={u.slots} title={have ? 'Owned' : `${u.cost.toLocaleString()} Gold`}
               className={`w-16 h-16 border-3 flex flex-col items-center justify-center font-pixel text-sm ${have ? 'bg-emerald-700/60 border-emerald-400' : isNext ? 'bg-amber-500/20 border-amber-300 animate-pulse' : 'bg-black/50 border-slate-700 text-slate-500'}`}>
               {have ? '✅' : isNext ? '' : <PixelIcon name="lock" size={14} />}<span>{u.slots}</span>
             </div>
@@ -175,16 +175,16 @@ function TeamSlots({ player, act, open, setOutcome }) {
       </div>
       {next ? (
         <Panel className="w-full max-w-md p-4 flex flex-col gap-2">
-          <div className="font-pixel text-lg text-amber-300">ช่องที่ {next.slots}</div>
-          <div className="flex justify-between text-sm"><span>{goldOk ? '✅' : '❌'} <Currency icon="gold" value={next.cost} className="text-amber-300" /></span><span className="text-slate-400">(มี {player.gold.toLocaleString()})</span></div>
-          <Button color="brick" size="lg" disabled={!goldOk} onClick={() => setConfirm(true)}>🔨 ปลดล็อกช่องที่ {next.slots}</Button>
-          {!goldOk && <Button size="sm" color="gold" onClick={() => open('market', { tab: 'topup' })}>Gold ไม่พอ — เติม Gold</Button>}
-          <p className="text-[11px] text-slate-400">ใช้ Gold อย่างเดียว · ซื้อแล้วช่องใหม่ปลดล็อกทันที · ใส่ฮีโร่ได้เลย มีผลเมื่อเริ่ม Stage 1 ใหม่</p>
+          <div className="font-pixel text-lg text-amber-300">Slot {next.slots}</div>
+          <div className="flex justify-between text-sm"><span>{goldOk ? '✅' : '❌'} <Currency icon="gold" value={next.cost} className="text-amber-300" /></span><span className="text-slate-400">(have {player.gold.toLocaleString()})</span></div>
+          <Button color="brick" size="lg" disabled={!goldOk} onClick={() => setConfirm(true)}>🔨 Unlock Slot {next.slots}</Button>
+          {!goldOk && <Button size="sm" color="gold" onClick={() => open('market', { tab: 'topup' })}>Not enough Gold — Top Up Gold</Button>}
+          <p className="text-[11px] text-slate-400">Gold only · The slot opens at once · New heroes join on the next Stage 1</p>
         </Panel>
-      ) : <p className="text-emerald-300 font-pixel">ช่องทีมครบ 8 ช่องแล้ว</p>}
-      <Confirm open={confirm} title={`ปลดล็อกช่องทีมที่ ${next?.slots}?`} okLabel="จ่ายและปลดล็อก" okColor="brick" onOk={buy} onCancel={() => setConfirm(false)}>
-        <p>จ่าย <span className="font-pixel text-amber-300">{next?.cost.toLocaleString()} Gold</span> เพื่อปลดล็อกช่องทีมที่ {next?.slots}</p>
-        <p className="text-xs text-slate-400">Gold คงเหลือหลังจ่าย: {(player.gold - (next?.cost ?? 0)).toLocaleString()}</p>
+      ) : <p className="text-emerald-300 font-pixel">All 8 team slots unlocked</p>}
+      <Confirm open={confirm} title={`Unlock team slot ${next?.slots}?`} okLabel="Pay & Unlock" okColor="brick" onOk={buy} onCancel={() => setConfirm(false)}>
+        <p>Pay <span className="font-pixel text-amber-300">{next?.cost.toLocaleString()} Gold</span> to unlock team slot {next?.slots}</p>
+        <p className="text-xs text-slate-400">Gold after paying: {(player.gold - (next?.cost ?? 0)).toLocaleString()}</p>
       </Confirm>
     </div>
   );

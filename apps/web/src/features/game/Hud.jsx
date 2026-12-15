@@ -15,11 +15,11 @@ export function TopBar({ player, gold, onProfile, onGold, onSettings }) {
         <img src={heroImage(leader.heroId)} alt="" className="pixelated w-9 h-9 bg-black/40" />
         <div className="text-left leading-tight">
           <div className="font-pixel text-sm text-white">{player.name}</div>
-          <div className="text-[11px] text-slate-400">ทีม <span className="font-pixel text-amber-300">{player.team.length}/{player.teamSlots}</span></div>
+          <div className="text-[11px] text-slate-400">Team <span className="font-pixel text-amber-300">{player.team.length}/{player.teamSlots}</span></div>
         </div>
       </button>
       <div className="flex items-center gap-2">
-        <button type="button" onClick={onGold} title="เติม Gold" className="hov px-3 py-1.5 bg-panel border-2 border-line flex items-center gap-1.5 font-pixel text-lg text-amber-300">
+        <button type="button" onClick={onGold} title="Top Up Gold" className="hov px-3 py-1.5 bg-panel border-2 border-line flex items-center gap-1.5 font-pixel text-lg text-amber-300">
           <PixelIcon name="gold" size={20} />{formatNumber(gold)}
         </button>
         <button type="button" onClick={onSettings} aria-label="Settings" className="hov w-10 h-10 bg-panel border-2 border-line flex items-center justify-center"><PixelIcon name="gear" size={20} /></button>
@@ -46,10 +46,10 @@ export function StagePanel({ hud, player }) {
       <div className="flex flex-col gap-1.5 px-1 text-[clamp(11px,0.85vw,14px)]">
         <span className="text-slate-100 font-pixel">{map.icon} {map.name}</span>
         <span className={`self-start font-pixel px-1.5 py-0.5 ${nightmare ? 'bg-rose-700 text-white' : 'bg-emerald-800 text-emerald-100'}`}>{nightmare ? '💀 Nightmare' : 'Normal'}</span>
-        <span className="text-amber-200">🎯 ฟาร์ม: {map.farmLabel}</span>
+        <span className="text-amber-200">🎯 Farm: {map.farmLabel}</span>
         {local?.isMiniBoss && <span className="font-pixel text-orange-400 animate-pulse">⚔ MINI-BOSS!</span>}
         {local?.isMapBoss && <span className="font-pixel text-rose-400 animate-pulse">💀 BOSS!</span>}
-        <span className="text-slate-400 text-[0.9em]" title="ความเร็วล็อคไว้ที่ 1.5x">⏱ {GAME_SPEED}x (ล็อค)</span>
+        <span className="text-slate-400 text-[0.9em]" title="Game speed is locked at 1.5x">⏱ {GAME_SPEED}x (Locked)</span>
       </div>
     </div>
   );
@@ -60,7 +60,7 @@ const bestRarity = (items) => items.reduce((b, i) => (RARITIES.indexOf(i.rarity)
 /** One-line text of a farm summary (for the toast when a menu window is open). */
 export function summaryText(sum) {
   const map = MAPS[sum.mapIndex];
-  const head = sum.reason === 'cleared' ? `🏆 เคลียร์ ${map.name} Stage 10!` : sum.reason === 'wiped' ? `💀 พ่ายแพ้ที่ Stage ${sum.stage}` : `🗺 ออกจาก ${map.name} ที่ Stage ${sum.stage}`;
+  const head = sum.reason === 'cleared' ? `🏆 ${map.name} Stage 10 Cleared!` : sum.reason === 'wiped' ? `💀 Team Wiped at Stage ${sum.stage}` : `🗺 Left ${map.name} at Stage ${sum.stage}`;
   return `${head} · 🪙 +${short(sum.gold)} · ✨ +${short(sum.exp)} · 🎒 x${sum.items.length}`;
 }
 
@@ -79,13 +79,13 @@ export function FarmSummary({ summary }) {
     <div key={summary.key} className="absolute top-3 left-1/2 -translate-x-1/2 z-[12] pointer-events-none animate-summary">
       <div className="px-panel px-5 py-2.5 text-center" style={{ borderColor: color, boxShadow: `0 0 18px ${color}66` }}>
         <div className="font-pixel text-[clamp(13px,1.1vw,18px)]" style={{ color }}>
-          {cleared ? `🏆 เคลียร์ ${map.name} (${mode}) Stage 10!` : summary.reason === 'wiped' ? `💀 ทีมพ่ายแพ้ที่ Stage ${summary.stage}!` : `🗺 ${map.name} Stage ${summary.stage}`}
-          <span className="text-slate-200">  →  เริ่ม Stage 1</span>
+          {cleared ? `🏆 ${map.name} (${mode}) Stage 10 Cleared!` : summary.reason === 'wiped' ? `💀 Team Wiped at Stage ${summary.stage}!` : `🗺 ${map.name} Stage ${summary.stage}`}
+          <span className="text-slate-200">  →  Stage 1</span>
         </div>
         <div className="mt-1.5 flex justify-center items-center gap-4 font-pixel text-[clamp(11px,0.9vw,15px)]">
           <span className="text-amber-300">🪙 +{formatNumber(summary.gold)} Gold</span>
           <span className="text-sky-300">✨ +{formatNumber(summary.exp)} EXP</span>
-          <span className="text-slate-200">🎒 ไอเทมที่ได้: x{summary.items.length}</span>
+          <span className="text-slate-200">🎒 Items Dropped: x{summary.items.length}</span>
           {shown.length > 0 && (
             <span className="flex gap-0.5">
               {shown.map((it, i) => <span key={i} title={RARITY_LABEL[it.rarity]} className="px-0.5 border" style={{ borderColor: RARITY_COLOR[it.rarity] }}>{SLOT_ICON[it.slot]}</span>)}
@@ -107,7 +107,7 @@ export function ShopButton({ onClick, active }) {
       style={{ background: shop.bg }}>
       <span className="text-[clamp(26px,2.4vw,44px)]">🃏</span>
       <span className="font-pixel text-[clamp(16px,1.5vw,26px)] drop-shadow-[2px_2px_0_#000]">✨ SHOP</span>
-      <span className="text-[clamp(11px,0.9vw,15px)] text-violet-200">สุ่มฮีโร่</span>
+      <span className="text-[clamp(11px,0.9vw,15px)] text-violet-200">Summon Hero</span>
     </button>
   );
 }
@@ -143,8 +143,8 @@ function HeroCard({ card, hero, items, onClick }) {
     `HP ${card.hp}/${card.maxHp} · ATK ${s.atk} · DEF ${s.def} · SPD ${s.spd}`,
     `CRIT ${s.crit}% · CRIT DMG ${s.critDmg}% · CRIT RES ${s.critRes ?? 0}% · EVA ${s.eva ?? 0}%`,
     `Gear: ${gear.map(({ slot, item }) => `${SLOT_LABEL[slot]} ${item ? `${itemName(item)} +${item.plus}` : '—'}`).join(' · ')}`,
-    `สกิล: ${CLASS_INFO[def.class].skill.name} — ${CLASS_INFO[def.class].skill.text}`,
-    hero?.pending ? `⏳ Run ถัดไป: ${Object.entries(hero.pending).map(([k, v]) => `${k.toUpperCase()} ${v > 0 ? '+' : ''}${v}`).join(' · ')}` : '',
+    `Skill: ${CLASS_INFO[def.class].skill.name} — ${CLASS_INFO[def.class].skill.text}`,
+    hero?.pending ? `⏳ Next Run: ${Object.entries(hero.pending).map(([k, v]) => `${k.toUpperCase()} ${v > 0 ? '+' : ''}${v}`).join(' · ')}` : '',
   ].filter(Boolean).join('\n');
   const statCls = () => 'text-slate-200';
   return (
@@ -162,7 +162,7 @@ function HeroCard({ card, hero, items, onClick }) {
       <div className="flex items-center gap-1"><span className="font-pixel text-[8px] w-4">HP</span>
         <div className="flex-1 h-2 bg-black/70 border border-black"><div className={`h-full ${hpPct < 0.3 && !dead ? 'animate-blink-red' : 'bg-emerald-400'}`} style={{ width: `${hpPct * 100}%` }} /></div>
       </div>
-      <div className="text-right font-pixel text-[8px] text-slate-300">{dead ? '👻 ฟื้นเมื่อเริ่ม Stage 1' : `${short(card.hp)}/${short(card.maxHp)}`}</div>
+      <div className="text-right font-pixel text-[8px] text-slate-300">{dead ? '👻 Back at Stage 1' : `${short(card.hp)}/${short(card.maxHp)}`}</div>
       <div className="flex items-center gap-1"><span className="font-pixel text-[8px] w-4">SK</span>
         <div className="flex-1 h-1.5 bg-black/70 border border-black"><div className={`h-full ${card.skill >= 1 ? 'bg-amber-300' : 'bg-violet-400'}`} style={{ width: `${(card.skill ?? 0) * 100}%` }} /></div>
         <span className="font-pixel text-[8px] w-7 text-right">{Math.round((card.skill ?? 0) * 100)}%</span>
@@ -197,10 +197,10 @@ export function HeroCards({ hud, player, onCard, onLocked }) {
     <div className="h-[clamp(130px,18.5vh,200px)] shrink-0 flex gap-1.5 overflow-x-auto scroll-thin">
       {cards.map((c) => <HeroCard key={c.uid} card={c} hero={heroesById.get(c.uid)} items={items} onClick={() => onCard(c.uid)} />)}
       {next && (
-        <button type="button" onClick={onLocked} title="Blacksmith > ขยายช่องทีม (Gold อย่างเดียว)"
+        <button type="button" onClick={onLocked} title="Blacksmith > Team Slots (Gold only)"
           className="hov w-[clamp(96px,7vw,130px)] shrink-0 border-2 border-dashed border-slate-500 bg-black/40 flex flex-col items-center justify-center gap-1 text-[10px] font-pixel text-slate-300 hover:border-amber-300">
           <PixelIcon name="lock" size={14} />
-          <span>ช่อง {next.slots}</span>
+          <span>Slot {next.slots}</span>
           <span className={player.gold >= next.cost ? 'text-amber-300' : 'text-slate-400'}>{short(next.cost)} 🪙</span>
         </button>
       )}
@@ -229,8 +229,8 @@ export function DesktopOnly() {
   return (
     <div className="desktop-only fixed inset-0 z-[100] bg-ink flex-col items-center justify-center gap-4 text-center p-6">
       <div className="text-5xl">🖥</div>
-      <p className="font-pixel text-amber-300">ตอนนี้รองรับเฉพาะคอมพิวเตอร์</p>
-      <p className="text-sm text-slate-400">กรุณาเปิดเกมบนคอมพิวเตอร์ (Desktop)</p>
+      <p className="font-pixel text-amber-300">Currently supported on Desktop only.</p>
+      <p className="text-sm text-slate-400">Please open the game on a desktop computer.</p>
     </div>
   );
 }

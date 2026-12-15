@@ -2,26 +2,26 @@ import { RARITIES, RARITY_STAT_MULT, WEAPONS_BY_CLASS, ITEM_SLOTS } from '@pwd/s
 
 // Items: 5 slots, 6 rarities (GDD v5.0 5.3). Only Epic+ items are NFTs (sellable on the Marketplace).
 export const WEAPON_KINDS = Object.freeze({
-  sword: { label: 'ดาบ', name: 'Sword', icon: '🗡' },
-  axe: { label: 'ขวาน', name: 'Axe', icon: '🪓' },
-  hammer: { label: 'ค้อน', name: 'Hammer', icon: '🔨' },
-  swordShield: { label: 'ดาบ+โล่', name: 'Sword & Shield', icon: '⚔' },
-  bow: { label: 'ธนู', name: 'Bow', icon: '🏹' },
-  crossbow: { label: 'หน้าไม้', name: 'Crossbow', icon: '🎯' },
-  staff: { label: 'ไม้เท้า', name: 'Staff', icon: '🪄' },
-  scepter: { label: 'คทา', name: 'Scepter', icon: '⚚' },
-  tome: { label: 'คัมภีร์', name: 'Tome', icon: '📖' },
-  dagger: { label: 'มีดสั้น', name: 'Dagger', icon: '🔪' },
-  claw: { label: 'กรงเล็บ', name: 'Claw', icon: '🦅' },
+  sword: { label: 'Sword', name: 'Sword', icon: '🗡' },
+  axe: { label: 'Axe', name: 'Axe', icon: '🪓' },
+  hammer: { label: 'Hammer', name: 'Hammer', icon: '🔨' },
+  swordShield: { label: 'Sword+Shield', name: 'Sword & Shield', icon: '⚔' },
+  bow: { label: 'Bow', name: 'Bow', icon: '🏹' },
+  crossbow: { label: 'Crossbow', name: 'Crossbow', icon: '🎯' },
+  staff: { label: 'Staff', name: 'Staff', icon: '🪄' },
+  scepter: { label: 'Scepter', name: 'Scepter', icon: '⚚' },
+  tome: { label: 'Tome', name: 'Tome', icon: '📖' },
+  dagger: { label: 'Dagger', name: 'Dagger', icon: '🔪' },
+  claw: { label: 'Claw', name: 'Claw', icon: '🦅' },
 });
 /** The 4 armour slots: name, icon and the stats they give (GDD v5.0 5.3). */
 export const GEAR = Object.freeze({
-  hat: { label: 'หมวก', name: 'Helm', icon: '🪖', stats: 'HP · CRIT RES' },
-  shirt: { label: 'เสื้อ', name: 'Armor', icon: '🛡', stats: 'HP · DEF' },
-  pants: { label: 'กางเกง', name: 'Greaves', icon: '👖', stats: 'HP · DEF · EVA' },
-  shoes: { label: 'รองเท้า', name: 'Boots', icon: '🥾', stats: 'SPD · CRIT' },
+  hat: { label: 'Hat', name: 'Helm', icon: '🪖', stats: 'HP · CRIT RES' },
+  shirt: { label: 'Shirt', name: 'Armor', icon: '🛡', stats: 'HP · DEF' },
+  pants: { label: 'Pants', name: 'Greaves', icon: '👖', stats: 'HP · DEF · EVA' },
+  shoes: { label: 'Shoes', name: 'Boots', icon: '🥾', stats: 'SPD · CRIT' },
 });
-export const SLOT_LABEL = Object.freeze({ weapon: 'อาวุธ', hat: 'หมวก', shirt: 'เสื้อ', pants: 'กางเกง', shoes: 'รองเท้า' });
+export const SLOT_LABEL = Object.freeze({ weapon: 'Weapon', hat: 'Hat', shirt: 'Shirt', pants: 'Pants', shoes: 'Shoes' });
 export const SLOT_ICON = Object.freeze({ weapon: '⚔', hat: '🪖', shirt: '🛡', pants: '👖', shoes: '🥾' });
 export const emptyEquip = () => Object.fromEntries(ITEM_SLOTS.map((s) => [s, null]));
 

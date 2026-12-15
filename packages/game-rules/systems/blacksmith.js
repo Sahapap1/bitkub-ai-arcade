@@ -20,8 +20,8 @@ export function isHeroLocked(player, heroUid) {
   return player.team.includes(heroUid) || inRun(player, heroUid);
 }
 
-const findHero = (player, uid) => player.heroes.find((h) => h.uid === uid) ?? fail('HERO_NOT_FOUND', 'ไม่พบฮีโร่', 404);
-const findItem = (player, uid) => player.items.find((i) => i.uid === uid) ?? fail('ITEM_NOT_FOUND', 'ไม่พบไอเทม', 404);
+const findHero = (player, uid) => player.heroes.find((h) => h.uid === uid) ?? fail('HERO_NOT_FOUND', 'Hero not found', 404);
+const findItem = (player, uid) => player.items.find((i) => i.uid === uid) ?? fail('ITEM_NOT_FOUND', 'Item not found', 404);
 
 /** Valid duplicates to burn for a target: same hero, not the target, not in the team / Run. Lowest level first. */
 export function fodderFor(player, target) {
@@ -37,12 +37,12 @@ export function fodderFor(player, target) {
 export function enhanceHero(player, { targetUid, fodderUid }, rng) {
   const target = findHero(player, targetUid);
   const fodder = findHero(player, fodderUid);
-  if (target.uid === fodder.uid) fail('BAD_FODDER', 'เลือกตัวซ้ำที่ไม่ใช่ตัวเดียวกัน');
-  if (fodder.heroId !== target.heroId) fail('BAD_FODDER', 'ต้องเป็นฮีโร่ชนิดเดียวกัน');
-  if (isHeroLocked(player, fodder.uid)) fail('HERO_LOCKED', 'ตัวซ้ำอยู่ในทีม — ถอดออกจากทีมก่อน');
-  if (target.plus >= MAX_PLUS) fail('MAX_PLUS', 'ตีบวกสูงสุดแล้ว (+10)');
+  if (target.uid === fodder.uid) fail('BAD_FODDER', 'Pick a different copy as the duplicate');
+  if (fodder.heroId !== target.heroId) fail('BAD_FODDER', 'The duplicate must be the same hero');
+  if (isHeroLocked(player, fodder.uid)) fail('HERO_LOCKED', 'The duplicate is in the team — remove it first');
+  if (target.plus >= MAX_PLUS) fail('MAX_PLUS', 'Already at max (+10)');
   const cost = heroEnhanceGold(target.plus);
-  if (player.gold < cost) fail('NOT_ENOUGH_GOLD', 'Gold ไม่พอ');
+  if (player.gold < cost) fail('NOT_ENOUGH_GOLD', 'Not enough Gold');
 
   player.gold -= cost;
   // Burn the duplicate; its equipment simply stays in the Bag.
@@ -55,9 +55,9 @@ export function enhanceHero(player, { targetUid, fodderUid }, rng) {
 /** Item +1 using Gold only (GDD 5.2, v3.0). Equipped items too (effect next Run). */
 export function enhanceItem(player, { itemUid }, rng) {
   const item = findItem(player, itemUid);
-  if (item.plus >= MAX_PLUS) fail('MAX_PLUS', 'ตีบวกสูงสุดแล้ว (+10)');
+  if (item.plus >= MAX_PLUS) fail('MAX_PLUS', 'Already at max (+10)');
   const gold = itemEnhanceGold(item.plus);
-  if (player.gold < gold) fail('NOT_ENOUGH_GOLD', 'Gold ไม่พอ');
+  if (player.gold < gold) fail('NOT_ENOUGH_GOLD', 'Not enough Gold');
   player.gold -= gold;
   const success = rng() < enhanceChance(item.plus);
   if (success) item.plus += 1;
@@ -66,15 +66,15 @@ export function enhanceItem(player, { itemUid }, rng) {
 
 /** Equip / unequip one slot (GDD 5.2). Moving an item from another hero is allowed. Heroes in the Run: next Run. */
 export function equipItem(player, { heroUid, slot, itemUid }) {
-  if (!ITEM_SLOTS.includes(slot)) fail('BAD_SLOT', 'ช่องไม่ถูกต้อง');
+  if (!ITEM_SLOTS.includes(slot)) fail('BAD_SLOT', 'Invalid slot');
   const hero = findHero(player, heroUid);
   if (itemUid === null) {
     hero.equip[slot] = null;
     return { movedFrom: null };
   }
   const item = findItem(player, itemUid);
-  if (item.slot !== slot) fail('BAD_SLOT', 'ไอเทมนี้ใส่ช่องนี้ไม่ได้');
-  if (slot === 'weapon' && !canUseWeapon(getHeroDef(hero.heroId).class, item.kind)) fail('CLASS_WEAPON', 'Class นี้ใช้อาวุธชนิดนี้ไม่ได้');
+  if (item.slot !== slot) fail('BAD_SLOT', 'This item does not fit that slot');
+  if (slot === 'weapon' && !canUseWeapon(getHeroDef(hero.heroId).class, item.kind)) fail('CLASS_WEAPON', 'This Class cannot use that weapon');
   const prevOwner = player.heroes.find((h) => h.uid !== heroUid && h.equip[slot] === itemUid);
   if (prevOwner) prevOwner.equip[slot] = null;
   hero.equip[slot] = itemUid;

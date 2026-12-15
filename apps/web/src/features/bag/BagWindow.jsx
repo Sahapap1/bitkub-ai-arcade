@@ -39,24 +39,24 @@ export default function BagWindow({ open }) {
     <div className="h-full flex flex-col">
       <div className="flex items-center gap-2 px-3 pt-2">
         <span className={`font-pixel text-sm ${fill}`}>BAG {used}/{max}</span>
-        <Button size="sm" color="leather" onClick={() => setExpand(true)}>＋ขยาย</Button>
-        {used >= max && <span className="text-[11px] text-rose-300">Bag เต็ม — ไอเทมใหม่จะถูกแปลงเป็น Gold อัตโนมัติ</span>}
+        <Button size="sm" color="leather" onClick={() => setExpand(true)}>＋Expand</Button>
+        {used >= max && <span className="text-[11px] text-rose-300">Bag full — new items are converted to Gold automatically</span>}
       </div>
       <div className="flex-1 min-h-0 flex gap-3 p-3">
         <Panel className="flex-1 min-w-0 flex flex-col p-2">
           <div className="flex gap-1 mb-2 flex-wrap items-center">
-            {['all', ...ITEM_SLOTS].map((t) => <Button key={t} size="sm" color={tab === t ? 'leather' : 'dark'} onClick={() => setTab(t)}>{t === 'all' ? 'ทั้งหมด' : `${SLOT_ICON[t]} ${SLOT_LABEL[t]}`}</Button>)}
+            {['all', ...ITEM_SLOTS].map((t) => <Button key={t} size="sm" color={tab === t ? 'leather' : 'dark'} onClick={() => setTab(t)}>{t === 'all' ? 'All' : `${SLOT_ICON[t]} ${SLOT_LABEL[t]}`}</Button>)}
             <div className="flex-1" />
             <select value={rarity} onChange={(e) => setRarity(e.target.value)} className="bg-black/40 border-2 border-line text-xs px-1">
-              <option value="all">ทุก Rarity</option>
+              <option value="all">All Rarities</option>
               {RARITIES.map((r) => <option key={r} value={r}>{RARITY_LABEL[r]}</option>)}
             </select>
             <select value={cls} onChange={(e) => setCls(e.target.value)} className="bg-black/40 border-2 border-line text-xs px-1">
-              <option value="all">ทุก Class</option>
+              <option value="all">All Classes</option>
               {CLASSES.map((c) => <option key={c} value={c}>{CLASS_INFO[c].label}</option>)}
             </select>
             <select value={sort} onChange={(e) => setSort(e.target.value)} className="bg-black/40 border-2 border-line text-xs px-1">
-              <option value="new">ใหม่ก่อน</option><option value="rarity">Rarity</option>
+              <option value="new">Newest</option><option value="rarity">Rarity</option>
             </select>
           </div>
           <div className="flex-1 overflow-auto scroll-thin">
@@ -76,7 +76,7 @@ export default function BagWindow({ open }) {
                 <div key={`empty${i}`} className="aspect-square bg-black/25 border-2 border-line/50" />
               ))}
             </div>
-            {!player.items.length && <p className="text-sm text-slate-500 p-3">ยังไม่มีไอเทม — ฟาร์มแมพ 3–5 เพื่อเก็บอาวุธและชุด (บอสดรอปบ่อยกว่า)</p>}
+            {!player.items.length && <p className="text-sm text-slate-500 p-3">No items yet — farm Maps 3–5 for weapons and armor (bosses drop more)</p>}
           </div>
         </Panel>
         <Panel className="w-[320px] shrink-0 p-3 flex flex-col gap-2">
@@ -86,24 +86,28 @@ export default function BagWindow({ open }) {
               <div className="flex gap-1.5 items-center"><RarityTag rarity={item.rarity} />{item.nft && <span className="font-pixel text-[10px] px-1.5 py-0.5 bg-cyan-500 text-cyan-950">NFT</span>}<span className="text-xs text-slate-300">{SLOT_ICON[item.slot]} {SLOT_LABEL[item.slot]}</span></div>
               <div className="text-sm font-pixel text-emerald-300">{statText(itemStats(item))}</div>
               {item.slot === 'weapon'
-                ? <div className="text-xs text-slate-300">ใช้ได้กับ: {classesForWeapon(item.kind).map((c) => CLASS_INFO[c].label).join(', ')}</div>
-                : <div className="text-xs text-slate-300">ใช้ได้ทุก Class</div>}
-              <div className="text-xs text-slate-400">ใส่อยู่: {wearer ? getHeroDef(wearer.heroId).name : '—'}</div>
-              <div className="text-[11px] text-slate-500">มูลค่าเมื่อ Bag เต็ม: {ITEM_GOLD_VALUE[item.rarity]} Gold</div>
+                ? <div className="text-xs text-slate-300">Usable by: {classesForWeapon(item.kind).map((c) => CLASS_INFO[c].label).join(', ')}</div>
+                : <div className="text-xs text-slate-300">Usable by any Class</div>}
+              <div className="text-xs text-slate-400">Equipped by: {wearer ? getHeroDef(wearer.heroId).name : '—'}</div>
+              <div className="text-[11px] text-slate-500">Value when Bag is full: {ITEM_GOLD_VALUE[item.rarity]} Gold</div>
               <div className="flex gap-2 mt-auto">
-                <Button color="brick" size="sm" className="flex-1" onClick={() => open('blacksmith', { tab: 'item', uid: item.uid })}>ตีบวก →</Button>
-                <Button color="blue" size="sm" className="flex-1" onClick={() => open('heroes', { uid: wearer?.uid, gear: true, itemSlot: item.slot })}>ใส่ให้ฮีโร่ →</Button>
+                <Button color="brick" size="sm" className="flex-1" onClick={() => open('blacksmith', { tab: 'item', uid: item.uid })}>Enhance →</Button>
+                <Button color="blue" size="sm" className="flex-1" onClick={() => open('heroes', { uid: wearer?.uid, gear: true, itemSlot: item.slot })}>Equip on Hero →</Button>
               </div>
-              {item.nft && !wearer && <Button color="gold" size="sm" onClick={() => open('market', { tab: 'items', uid: item.uid })}>ลงขาย Market →</Button>}
+              {/* UI v5.1 5: always shown; enabled only on unequipped Epic+ items. */}
+              <span className="block" title={!item.nft ? 'Only Epic+ items can be sold' : wearer ? 'Unequip before selling' : 'List on the Item Market'}>
+                <Button color={item.nft && !wearer ? 'gold' : 'gray'} size="sm" className="w-full" disabled={!item.nft || Boolean(wearer)}
+                  onClick={() => open('market', { tab: 'items', uid: item.uid })}>Sell on Market →</Button>
+              </span>
             </>
-          ) : <p className="text-sm text-slate-500">เลือกไอเทม</p>}
+          ) : <p className="text-sm text-slate-500">Select an item</p>}
         </Panel>
       </div>
-      <Modal open={expand} onClose={() => setExpand(false)} title="ขยาย Bag" className="w-full max-w-sm">
-        <p className="text-sm text-slate-300">ซื้อช่องเพิ่มด้วยเงิน crypto ผ่าน Wallet — เปิดใน Phase 3 (ราคาและจำนวนช่องต่อครั้งยังไม่สรุป ❓)</p>
+      <Modal open={expand} onClose={() => setExpand(false)} title="Expand Bag" className="w-full max-w-sm">
+        <p className="text-sm text-slate-300">Buy more slots with crypto via Wallet — Phase 3 (price and slots per purchase still open ❓)</p>
         <div className="flex gap-2 mt-4 justify-end">
-          <Button color="gold" disabled>เชื่อม Wallet (Phase 3)</Button>
-          <Button color="dark" onClick={() => setExpand(false)}>ปิด</Button>
+          <Button color="gold" disabled>Connect Wallet (Phase 3)</Button>
+          <Button color="dark" onClick={() => setExpand(false)}>Close</Button>
         </div>
       </Modal>
     </div>

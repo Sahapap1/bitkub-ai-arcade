@@ -1,7 +1,7 @@
-# Pixel Wave Dungeon — v5.0 (branch `version4`)
+# Pixel Wave Dungeon — v5.1 (branch `version4`)
 
-Idle Dungeon · 5 Maps × 10 Stages · NFT Hero Collector. Built from `GDD_Game_v5.0.md`, `UI_Design_v5.0.md` and
-`Art_Design_v1.1.md`. The v3.0–v4.1 notes below are kept for history; where v5.0 changed a rule, the v5.0 section wins.
+Idle Dungeon · 5 Maps × 10 Stages · NFT Hero Collector. Built from `GDD_Game_v5.1.md`, `UI_Design_v5.1.md` and
+`Art_Design_v1.2.md`. The v3.0–v4.1 notes below are kept for history; where v5.x changed a rule, the v5.x section wins.
 
 Monorepo (npm workspaces):
 
@@ -23,6 +23,19 @@ npm run balance     # how far sample teams reach
 ```
 
 Old saves (v1 or main-branch format) are rejected with 401; the client then returns to the title screen. Start a new guest.
+
+## What v5.1 changed (done)
+
+- **English UI:** every menu, label, tooltip, toast and server error message is in English (map names too:
+  Shadow Forest, Crystal Cave, Lost Desert, Ice Castle, Lava Hell).
+- **Team assignment:** double-click a hero in the roster → first open slot (full team → "Team is full — click ✕ on a slot
+  to remove a hero first."), or drag-and-drop a hero onto a slot: empty slot = add, occupied slot = replace, team member
+  onto another = swap. The "Add to Team" button is gone; ✕ still removes.
+- **Full-width `[Sell]`** in the hero details: red for Epic+ heroes outside the team, gray with a tooltip otherwise
+  ("Only Epic+ heroes can be sold" / "Remove from active team before selling").
+- **Bag `[Sell on Market →]`** is always shown; enabled only on unequipped Epic+ items.
+- Art Design v1.2 needs no code change (the 4-layer parallax from v1 already matches); separate `_sun` assets and the
+  16/24 px item icons are still to be drawn.
 
 ## What v5.0 changed (done)
 

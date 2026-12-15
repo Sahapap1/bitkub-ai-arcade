@@ -64,7 +64,7 @@ function snapshotTeam(player) {
 }
 
 function beginRun(player, { seed, runId, now }) {
-  if (!player.team.length) fail('EMPTY_TEAM', 'ยังไม่ได้จัดทีม');
+  if (!player.team.length) fail('EMPTY_TEAM', 'No team set up yet');
   player.run = createRun({ id: runId, team: snapshotTeam(player), mapIndex: player.map.index, nightmare: player.map.nightmare, seed, now });
   player.stats.runs += 1;
   return player.run;
@@ -184,18 +184,18 @@ export function resumePlayerRun(player, now) {
 /** Team changes are allowed during a Run and take effect in the next Run (Stage 1 or a map switch, GDD 4.1). */
 export function setTeam(player, heroUids) {
   const unique = [...new Set(heroUids)];
-  if (unique.length === 0) fail('EMPTY_TEAM', 'ต้องมีฮีโร่ในทีมอย่างน้อย 1 ตัว');
+  if (unique.length === 0) fail('EMPTY_TEAM', 'The team needs at least 1 hero');
   const slots = player.teamSlots;
-  if (unique.length > slots) fail('TEAM_FULL', `ทีมมีได้สูงสุด ${slots} ตัว`);
-  unique.forEach((uid) => { if (!player.heroes.some((h) => h.uid === uid)) fail('HERO_NOT_FOUND', 'ไม่พบฮีโร่', 404); });
+  if (unique.length > slots) fail('TEAM_FULL', `The team holds at most ${slots} heroes`);
+  unique.forEach((uid) => { if (!player.heroes.some((h) => h.uid === uid)) fail('HERO_NOT_FOUND', 'Hero not found', 404); });
   player.team = unique;
 }
 
-/** Buy the next team slot with Gold only (GDD v5.0 4.4, Blacksmith > ขยายช่องทีม). */
+/** Buy the next team slot with Gold only (GDD v5.0 4.4, Blacksmith > Team Slots). */
 export function buyTeamSlot(player) {
   const next = nextTeamSlot(player.teamSlots);
-  if (!next) fail('TEAM_MAX', 'ช่องทีมครบ 8 ช่องแล้ว');
-  if (player.gold < next.cost) fail('NO_GOLD', 'Gold ไม่พอ');
+  if (!next) fail('TEAM_MAX', 'All 8 team slots are unlocked');
+  if (player.gold < next.cost) fail('NO_GOLD', 'Not enough Gold');
   player.gold -= next.cost;
   player.teamSlots = next.slots;
   return { slots: player.teamSlots };
@@ -214,7 +214,7 @@ export function markItemsSeen(player) {
 /** Summon with Gold only (GDD 5.1). Epic+ heroes are NFTs (GDD v5.0 6). */
 export function summon(player, { count }, rng, now) {
   const cost = SUMMON_COST[count];
-  if (player.gold < cost) fail('NOT_ENOUGH_GOLD', 'Gold ไม่พอ');
+  if (player.gold < cost) fail('NOT_ENOUGH_GOLD', 'Not enough Gold');
   player.gold -= cost;
   const owned = new Set(player.heroes.map((h) => h.heroId));
   const { heroIds, pity } = rollSummon(rng, { count, pity: player.pity });
@@ -237,12 +237,12 @@ export function summon(player, { count }, rng, now) {
 export const nightmareOpen = (player, mapIndex) => Boolean(player.cleared?.[MAPS[mapIndex].id]?.normal);
 
 /**
- * [▶ เข้าฟาร์มแมพนี้] (GDD v5.0 4.1): switch map / mode at once, free, always from Stage 1 with full HP.
+ * [▶ Farm Here] (GDD v5.0 4.1): switch map / mode at once, free, always from Stage 1 with full HP.
  * The current Run ends (its farm so far is kept and summarised).
  */
 export function startRun(player, { mapIndex, nightmare = false }, { now, seed, runId }) {
-  if (mapIndex < 0 || mapIndex >= MAP_COUNT) fail('BAD_MAP', 'ไม่พบแมพนี้');
-  if (nightmare && !nightmareOpen(player, mapIndex)) fail('NIGHTMARE_LOCKED', 'ต้องเคลียร์ Stage 10 (Normal) ของแมพนี้ก่อน');
+  if (mapIndex < 0 || mapIndex >= MAP_COUNT) fail('BAD_MAP', 'Map not found');
+  if (nightmare && !nightmareOpen(player, mapIndex)) fail('NIGHTMARE_LOCKED', 'Clear Normal Stage 10 of this map first');
   if (player.run) endRun(player, 'switch', now);
   player.map = { index: mapIndex, nightmare: Boolean(nightmare) };
   return beginRun(player, { seed, runId, now });

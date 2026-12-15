@@ -145,7 +145,7 @@ test('team slots 3 → 8 cost Gold only (v5.0 prices)', () => {
   const p = fresh();
   assert.deepEqual(nextTeamSlot(3), { slots: 4, cost: 500_000 });
   assert.equal(nextTeamSlot(8), null);
-  assert.throws(() => buyTeamSlot(p), /Gold ไม่พอ/);
+  assert.throws(() => buyTeamSlot(p), /Not enough Gold/);
   p.gold = 10_000_000;
   buyTeamSlot(p);
   buyTeamSlot(p);
@@ -171,7 +171,7 @@ test('hero enhance burns the duplicate even on failure; heroes in the team canno
   a.plus = 8;
   p.heroes.push(a, b);
   p.team.push(b.uid);
-  assert.throws(() => enhanceHero(p, { targetUid: a.uid, fodderUid: b.uid }, () => 0), /ทีม/);
+  assert.throws(() => enhanceHero(p, { targetUid: a.uid, fodderUid: b.uid }, () => 0), /team/);
   p.team.pop();
   const res = enhanceHero(p, { targetUid: a.uid, fodderUid: b.uid }, () => 0.99);
   assert.equal(res.success, false);
@@ -211,7 +211,7 @@ test('items: 5 slots with their own stats, class weapons, Gold-only enhance, aut
   assert.deepEqual(keys('p1'), ['def', 'eva', 'hp']);
   assert.deepEqual(keys('b1'), ['crit', 'spd']);
   assert.throws(() => equipItem(p, { heroUid: knight.uid, slot: 'weapon', itemUid: 'w1' }), /Class/);
-  assert.throws(() => equipItem(p, { heroUid: knight.uid, slot: 'hat', itemUid: 's1' }), /ช่อง/);
+  assert.throws(() => equipItem(p, { heroUid: knight.uid, slot: 'hat', itemUid: 's1' }), /slot/);
   autoEquip(p, [knight.uid]);
   assert.deepEqual(knight.equip, { weapon: 'w2', hat: 'h1', shirt: 's1', pants: 'p1', shoes: 'b1' });
   const s = heroStats(knight, new Map(p.items.map((i) => [i.uid, i])));

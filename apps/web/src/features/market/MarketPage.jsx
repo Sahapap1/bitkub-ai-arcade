@@ -6,12 +6,12 @@ import { Button, Panel, PixelIcon } from '../../components/ui.jsx';
 import { heroImage } from '../../game/sprites/pixelArt.js';
 
 const PACKS = [{ gold: 10000, bonus: 0 }, { gold: 55000, bonus: 10 }, { gold: 120000, bonus: 20 }, { gold: 650000, bonus: 30 }];
-const TABS = [['topup', 'เติม Gold'], ['heroes', 'ตลาดฮีโร่ (Epic+)'], ['items', 'ตลาดไอเทม (Epic+)']];
+const TABS = [['topup', 'Top Up Gold'], ['heroes', 'Hero Market (Epic+)'], ['items', 'Item Market (Epic+)']];
 
 /**
  * Market (UI v5.0 8): Gold top-up, and trading of Epic+ heroes and Epic+ items (the NFTs). All of it needs a
  * wallet and smart contracts (Phase 3), so this window is a preview only: no payment or transaction can happen here.
- * "ขายของฉัน" lists what the player could sell: Epic+, not in the team / not worn.
+ * "My Listings" lists what the player could sell: Epic+, not in the team / not worn.
  */
 export default function MarketWindow({ arg }) {
   const { player } = usePlayer();
@@ -28,7 +28,7 @@ export default function MarketWindow({ arg }) {
       </div>
       <div className="flex-1 min-h-0 flex items-center justify-center p-4">
         <Panel className="max-w-3xl w-full max-h-full overflow-auto scroll-thin p-5 flex flex-col items-center gap-4 text-center">
-          <div className="font-pixel text-amber-300">COMING IN PHASE 3 · ต้องเชื่อม Wallet</div>
+          <div className="font-pixel text-amber-300">COMING IN PHASE 3 · Wallet required</div>
           {tab === 'topup' ? (
             <>
               <div className="grid grid-cols-4 gap-2 w-full opacity-60">
@@ -40,13 +40,13 @@ export default function MarketWindow({ arg }) {
                   </div>
                 ))}
               </div>
-              <p className="text-sm text-slate-300">เลือกแพ็ก → ยืนยัน (ราคา + ค่า Gas) → อนุมัติใน Wallet → Gold เข้า</p>
-              <p className="text-xs text-rose-300">Gold ที่เติมถอนออกไม่ได้ · สกุล crypto ที่ใช้จ่ายยังไม่สรุป (❓)</p>
+              <p className="text-sm text-slate-300">Pick a pack → Confirm (price + Gas) → Approve in Wallet → Gold added</p>
+              <p className="text-xs text-rose-300">Gold is non-withdrawable · Payment currency is still open (❓)</p>
             </>
           ) : (
             <>
               <div className="flex gap-1">
-                {[['buy', 'ซื้อ'], ['sell', 'ขายของฉัน'], ['history', 'ประวัติ']].map(([id, t]) => (
+                {[['buy', 'Buy'], ['sell', 'My Listings'], ['history', 'History']].map(([id, t]) => (
                   <Button key={id} size="sm" color={sub === id ? 'gold' : 'dark'} onClick={() => setSub(id)}>{t}</Button>
                 ))}
               </div>
@@ -58,7 +58,7 @@ export default function MarketWindow({ arg }) {
               {sub === 'sell' ? (
                 <div className="w-full">
                   <p className="text-xs text-slate-400 mb-2">
-                    {tab === 'heroes' ? 'ฮีโร่ Epic+ ที่ไม่ได้อยู่ในทีม' : 'ไอเทม Epic+ ที่ไม่ได้สวมใส่อยู่'} — ลงขายได้เมื่อเปิด Phase 3
+                    {tab === 'heroes' ? 'Epic+ heroes not in the active team' : 'Epic+ items not equipped'} — listing opens in Phase 3
                   </p>
                   <div className="grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-1.5 text-left">
                     {tab === 'heroes' && sellHeroes.map((h) => {
@@ -77,25 +77,25 @@ export default function MarketWindow({ arg }) {
                     ))}
                   </div>
                   {!(tab === 'heroes' ? sellHeroes : sellItems).length && (
-                    <p className="text-sm text-slate-500">ยังไม่มี{tab === 'heroes' ? 'ฮีโร่' : 'ไอเทม'}ระดับ Epic ขึ้นไปที่ขายได้{tab === 'items' ? ' — ฟาร์ม Nightmare เพื่อเก็บของ Epic+' : ''}</p>
+                    <p className="text-sm text-slate-500">No sellable Epic+ {tab === 'heroes' ? 'heroes' : 'items'} yet{tab === 'items' ? ' — farm Nightmare for Epic+ drops' : ''}</p>
                   )}
                 </div>
               ) : (
                 <p className="text-sm text-slate-300">
                   {tab === 'heroes'
-                    ? 'ซื้อขายฮีโร่ NFT (Epic / Legendary / Mythic) ระหว่างผู้เล่นด้วยเงิน crypto'
-                    : 'ซื้อขายไอเทม NFT (Epic / Legendary / Mythic) ระหว่างผู้เล่นด้วยเงิน crypto'}
+                    ? 'Trade Epic / Legendary / Mythic hero NFTs between players for crypto'
+                    : 'Trade Epic / Legendary / Mythic item NFTs between players for crypto'}
                 </p>
               )}
               <p className="text-xs text-slate-400">
                 {tab === 'heroes'
-                  ? 'ระดับตีบวกติดไปกับฮีโร่ · ไอเทมถอดคืน Bag · ฮีโร่ในทีมไม่แสดงในรายการขาย · ค่าธรรมเนียม + Royalty แสดงก่อนยืนยัน'
-                  : 'ระดับตีบวกติดไปกับไอเทม · ไอเทมที่สวมอยู่ไม่แสดงในรายการขาย · ค่าธรรมเนียม + Royalty แสดงก่อนยืนยัน'}
+                  ? 'Enhance level stays with the hero · Gear returns to the Bag · Active team heroes are hidden · Fee + Royalty shown before confirming'
+                  : 'Enhance level stays with the item · Equipped items are hidden · Fee + Royalty shown before confirming'}
               </p>
             </>
           )}
-          <Button color="gold" disabled>เชื่อม Wallet (ยังไม่เปิด)</Button>
-          <p className="text-[11px] text-slate-500">หน้านี้เป็นตัวอย่าง UI เท่านั้น ยังไม่มีการชำระเงินหรือธุรกรรมจริง</p>
+          <Button color="gold" disabled>Connect Wallet (not open yet)</Button>
+          <p className="text-[11px] text-slate-500">UI preview only — no real payments or transactions happen here</p>
         </Panel>
       </div>
     </div>

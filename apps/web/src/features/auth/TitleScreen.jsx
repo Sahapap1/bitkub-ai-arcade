@@ -26,17 +26,17 @@ export default function TitleScreen() {
         <p className="mt-2 text-slate-300">Idle Dungeon · 5 Maps × 10 Stages · NFT Hero Collector</p>
       </div>
       <Panel className="p-5 w-full max-w-sm flex flex-col gap-3">
-        <label className="text-xs text-slate-400" htmlFor="name">ชื่อผู้เล่น (ไม่บังคับ)</label>
+        <label className="text-xs text-slate-400" htmlFor="name">Player name (optional)</label>
         <input
           id="name" value={name} maxLength={20} onChange={(e) => setName(e.target.value)} placeholder="Guest_xxxx"
           onKeyDown={(e) => e.key === 'Enter' && play()}
           className="bg-black/50 border-2 border-line px-3 py-2 outline-none focus:border-amber-300"
         />
         <Button color="orange" size="lg" onClick={play} disabled={busy}>{busy ? '...' : '▶ Play as Guest'}</Button>
-        <Button color="dark" size="sm" disabled title="Phase ถัดไป">Login with Email (เร็วๆ นี้)</Button>
+        <Button color="dark" size="sm" disabled title="Next phase">Login with Email (soon)</Button>
         <Button color="dark" size="sm" disabled title="Phase 3">Connect Wallet (Phase 3)</Button>
-        <p className="text-[11px] text-slate-500 text-center">❓ GDD 12.2: Guest ยังเล่นได้ไหมเมื่อฮีโร่ทุกตัวเป็น NFT — ยังไม่สรุป</p>
-        <p className="text-[11px] text-slate-500 text-center">Guest เล่นได้ทันที ข้อมูลผูกกับเบราว์เซอร์นี้</p>
+        <p className="text-[11px] text-slate-500 text-center">❓ GDD 11.2: Guest login vs wallet flow is still open</p>
+        <p className="text-[11px] text-slate-500 text-center">Guests can play right away · progress is tied to this browser</p>
       </Panel>
     </div>
   );

@@ -25,7 +25,7 @@ async function request(method, path, body, opts = {}) {
       keepalive: Boolean(opts.keepalive),
     });
   } catch {
-    throw new ApiError(0, 'เชื่อมต่อเซิร์ฟเวอร์ไม่ได้ (เปิด API แล้วหรือยัง?)');
+    throw new ApiError(0, 'Cannot reach the server (is the API running?)');
   }
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new ApiError(res.status, data.error ?? `HTTP ${res.status}`, data.code);
@@ -45,7 +45,7 @@ export const api = {
   equip: (heroUid, slot, itemUid) => request('POST', '/blacksmith/equip', { heroUid, slot, itemUid }),
   autoEquip: (heroUids) => request('POST', '/blacksmith/auto-equip', { heroUids }),
   buyTeamSlot: () => request('POST', '/blacksmith/team-slot'),
-  // [▶ เข้าฟาร์มแมพนี้] (GDD v5.0 4.1): switch map / mode, Stage 1 at once.
+  // [▶ Farm Here] (GDD v5.0 4.1): switch map / mode, Stage 1 at once.
   startRun: (mapIndex, nightmare = false) => request('POST', '/runs', { mapIndex, nightmare }),
   pauseRun: (opts) => request('POST', '/runs/pause', undefined, opts),
   resumeRun: () => request('POST', '/runs/resume'),

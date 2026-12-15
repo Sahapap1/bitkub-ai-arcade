@@ -35,13 +35,14 @@ export function RarityTag({ rarity, className = '' }) {
 }
 
 /** Square hero portrait with a rarity frame. */
-export function HeroPortrait({ heroId, size = 64, silhouette = false, plus = 0, level, isNew, locked, dim, selected, onClick, children }) {
+export function HeroPortrait({ heroId, size = 64, silhouette = false, plus = 0, level, isNew, locked, dim, selected, onClick, children, ...rest }) {
   const def = getHeroDef(heroId);
   const color = silhouette ? '#3b3463' : RARITY_COLOR[def.rarity];
   return (
     <button
       type="button"
       onClick={onClick}
+      {...rest}
       className={`relative shrink-0 bg-black/40 border-[3px] ${onClick ? 'cursor-pointer hover:brightness-125' : 'cursor-default'} ${selected ? 'outline-3 outline-white' : ''} ${dim ? 'opacity-40' : ''}`}
       style={{ width: size, height: size, borderColor: color, boxShadow: `inset 0 0 ${size / 4}px ${color}55` }}
     >
@@ -125,7 +126,7 @@ export function Window({ menu, onClose, waveTag, alive, alert, headerExtra, chil
           {headerExtra}
           <div className="flex-1" />
           <span className="font-pixel text-[11px] px-2 py-0.5 bg-black/50 text-slate-300">{waveTag}</span>
-          {alive && <span className="font-pixel text-[11px] px-2 py-0.5 bg-black/50 text-slate-300" title="ฮีโร่ที่ยังมีชีวิต / ขนาดทีม">👥 {alive}</span>}
+          {alive && <span className="font-pixel text-[11px] px-2 py-0.5 bg-black/50 text-slate-300" title="Heroes alive / team size">👥 {alive}</span>}
           <Button size="sm" color="dark" onClick={onClose} aria-label="Close">✕</Button>
         </div>
         <div className="flex-1 min-h-0 overflow-hidden relative">
@@ -141,12 +142,12 @@ export function Window({ menu, onClose, waveTag, alive, alert, headerExtra, chil
 }
 
 /** Confirm popup (UI 11). */
-export function Confirm({ open, title, children, okLabel = 'ยืนยัน', okColor = 'orange', onOk, onCancel }) {
+export function Confirm({ open, title, children, okLabel = 'Confirm', okColor = 'orange', onOk, onCancel }) {
   return (
     <Modal open={open} onClose={onCancel} title={title} className="w-full max-w-md">
       <div className="text-sm text-slate-200 flex flex-col gap-2">{children}</div>
       <div className="flex gap-2 justify-end mt-4">
-        <Button color="dark" onClick={onCancel}>ยกเลิก</Button>
+        <Button color="dark" onClick={onCancel}>Cancel</Button>
         <Button color={okColor} onClick={onOk}>{okLabel}</Button>
       </div>
     </Modal>

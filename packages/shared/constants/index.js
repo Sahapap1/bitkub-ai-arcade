@@ -1,5 +1,5 @@
 // Game constants for GDD / UI v5.0. Values marked ⚙️ are tunable prototype values
-// (GDD "⚙️ ปรับได้"); values marked ❓ are placeholders for open questions (GDD section 12).
+// (GDD "⚙️ tunable"); values marked ❓ are placeholders for open questions (GDD section 12).
 
 export const RARITIES = Object.freeze(['common', 'uncommon', 'rare', 'epic', 'legendary', 'mythic']);
 export const RARITY_LABEL = Object.freeze({

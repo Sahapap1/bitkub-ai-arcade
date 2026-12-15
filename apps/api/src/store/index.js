@@ -18,7 +18,7 @@ export function withPlayer(id, fn) {
     const player = await store.load(id);
     // Saves from older prototypes have another shape: treat them as unknown (log in again as Guest).
     if (!player || player.v !== SAVE_VERSION) {
-      const err = new Error('ข้อมูลผู้เล่นเป็นเวอร์ชันเก่า — กรุณาเริ่มใหม่');
+      const err = new Error('This save is from an old version — please start a new game');
       err.status = 401;
       throw err;
     }

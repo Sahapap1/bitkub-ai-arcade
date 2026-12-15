@@ -41,7 +41,7 @@ export default function GearPanel({ player, act, hero, initialSlot, onBack }) {
           <img src={heroImage(hero.heroId)} alt="" className="pixelated w-16 h-16" />
           <div>
             <div className="font-pixel text-sm">{getHeroDef(hero.heroId).name}{hero.plus > 0 && <span className="text-amber-300"> +{hero.plus}</span>}</div>
-            <div className="text-[11px] text-slate-400">อาวุธที่ใช้ได้: {Object.entries(WEAPON_KINDS).filter(([k]) => canUseWeapon(cls, k)).map(([, v]) => v.label).join(', ')}</div>
+            <div className="text-[11px] text-slate-400">Usable weapons: {Object.entries(WEAPON_KINDS).filter(([k]) => canUseWeapon(cls, k)).map(([, v]) => v.label).join(', ')}</div>
           </div>
         </div>
         {ITEM_SLOTS.map((s) => {
@@ -50,9 +50,9 @@ export default function GearPanel({ player, act, hero, initialSlot, onBack }) {
             <div key={s} className={`flex items-center gap-1 p-2 bg-black/40 border-2 ${slot === s ? 'border-amber-300' : 'border-line'}`}>
               <button type="button" onClick={() => setSlot(s)} className="flex-1 text-left">
                 <div className="font-pixel text-[10px] text-slate-400">{SLOT_ICON[s]} {SLOT_LABEL[s]}</div>
-                {it ? <div className="text-xs" style={{ color: RARITY_COLOR[it.rarity] }}>{itemIcon(it)} {itemName(it)} {it.plus > 0 && `+${it.plus}`}</div> : <div className="text-xs text-slate-600">— ว่าง —</div>}
+                {it ? <div className="text-xs" style={{ color: RARITY_COLOR[it.rarity] }}>{itemIcon(it)} {itemName(it)} {it.plus > 0 && `+${it.plus}`}</div> : <div className="text-xs text-slate-600">— Empty —</div>}
               </button>
-              {it && <Button size="sm" color="dark" title="ถอดคืน Bag" onClick={() => act(() => api.equip(hero.uid, s, null))}>✕</Button>}
+              {it && <Button size="sm" color="dark" title="Unequip to Bag" onClick={() => act(() => api.equip(hero.uid, s, null))}>✕</Button>}
             </div>
           );
         })}
@@ -62,26 +62,26 @@ export default function GearPanel({ player, act, hero, initialSlot, onBack }) {
           <span>CRIT <span className="font-pixel">{hero.stats.crit}%</span></span><span>CRIT RES <span className="font-pixel">{hero.stats.critRes}%</span></span>
           <span>EVA <span className="font-pixel">{hero.stats.eva}%</span></span>
         </div>
-        {hero.inRun && <p className="text-[11px] text-amber-300">ⓘ ฮีโร่ตัวนี้กำลังสู้ — เปลี่ยน Gear ได้ทันที มีผลใน Run ถัดไป ⏳</p>}
+        {hero.inRun && <p className="text-[11px] text-amber-300">ⓘ This hero is fighting — gear changes apply next Run ⏳</p>}
         <div className="flex flex-col gap-1.5 mt-auto">
           <div className="flex gap-1.5">
-            <Button size="sm" color="dark" className="flex-1" onClick={() => ITEM_SLOTS.forEach((s) => hero.equip[s] && act(() => api.equip(hero.uid, s, null)))}>ถอดทั้งหมด</Button>
-            <Button size="sm" color="green" className="flex-1" onClick={() => act(() => api.autoEquip([hero.uid]))}>ใส่อัตโนมัติ</Button>
+            <Button size="sm" color="dark" className="flex-1" onClick={() => ITEM_SLOTS.forEach((s) => hero.equip[s] && act(() => api.equip(hero.uid, s, null)))}>Unequip All</Button>
+            <Button size="sm" color="green" className="flex-1" onClick={() => act(() => api.autoEquip([hero.uid]))}>Auto-Equip</Button>
           </div>
-          {onBack && <Button size="sm" color="dark" onClick={onBack}>◀ กลับไปรายละเอียด</Button>}
+          {onBack && <Button size="sm" color="dark" onClick={onBack}>◀ Back to details</Button>}
         </div>
       </Panel>
       <Panel className="flex-1 p-2 flex flex-col min-h-0">
         <div className="flex gap-1 mb-2 items-center flex-wrap">
-          <span className="text-xs text-slate-400 mr-1">คลังไอเทม</span>
+          <span className="text-xs text-slate-400 mr-1">Item picker</span>
           {ITEM_SLOTS.map((s) => <Button key={s} size="sm" color={slot === s ? 'blue' : 'dark'} onClick={() => setSlot(s)}>{SLOT_ICON[s]} {SLOT_LABEL[s]}</Button>)}
-          <label className="ml-2 text-xs flex items-center gap-1"><input type="checkbox" checked={usableOnly} onChange={(e) => setUsableOnly(e.target.checked)} />ใช้ได้เท่านั้น</label>
+          <label className="ml-2 text-xs flex items-center gap-1"><input type="checkbox" checked={usableOnly} onChange={(e) => setUsableOnly(e.target.checked)} />Usable only</label>
           <select value={rarity} onChange={(e) => setRarity(e.target.value)} className="bg-black/40 border-2 border-line text-xs px-1">
-            <option value="all">ทุก Rarity</option>
+            <option value="all">All Rarities</option>
             {RARITIES.map((r) => <option key={r} value={r}>{RARITY_LABEL[r]}</option>)}
           </select>
           <div className="flex-1" />
-          <Button size="sm" color="blue" onClick={() => act(() => api.autoEquip(player.team))}>ใส่อัตโนมัติทั้งทีม</Button>
+          <Button size="sm" color="blue" onClick={() => act(() => api.autoEquip(player.team))}>Auto-Equip Team</Button>
         </div>
         <div className="flex-1 overflow-auto scroll-thin grid grid-cols-2 xl:grid-cols-3 gap-1.5 content-start">
           {inv.map((it) => {
@@ -94,22 +94,22 @@ export default function GearPanel({ player, act, hero, initialSlot, onBack }) {
             const diff = ['hp', 'atk', 'def', 'spd', 'crit', 'critRes', 'eva'].filter((k) => after[k] !== hero.stats[k]).map((k) => `${STAT_NAME[k]} ${hero.stats[k]} → ${after[k]}`).join(' · ');
             return (
               <button key={it.uid} type="button" disabled={!usable || mine} onClick={() => equip(it)}
-                title={diff || 'ไม่เปลี่ยน'}
+                title={diff || 'No change'}
                 className={`text-left text-xs p-1.5 bg-black/40 border-2 hover:border-white disabled:hover:border-transparent ${!usable ? 'grayscale opacity-50' : ''} ${mine ? 'border-amber-300' : 'border-transparent'}`} style={{ color: RARITY_COLOR[it.rarity] }}>
                 {itemIcon(it)} {itemName(it)} {it.plus > 0 && <span className="text-amber-300">+{it.plus}</span>} {!usable && '🚫'}
                 <span className="block text-[10px] text-slate-400">{statText(itemStats(it))}</span>
-                {usable && !mine && <span className={`block text-[10px] ${delta >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>{delta >= 0 ? '▲ ดีขึ้น' : '▼ แย่ลง'}</span>}
-                {mine && <span className="block text-[10px] text-amber-300">ใส่อยู่</span>}
-                {o && !mine && <span className="block text-[10px] text-slate-500">ใส่อยู่: {getHeroDef(o.heroId).name}</span>}
+                {usable && !mine && <span className={`block text-[10px] ${delta >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>{delta >= 0 ? '▲ Better' : '▼ Worse'}</span>}
+                {mine && <span className="block text-[10px] text-amber-300">Equipped</span>}
+                {o && !mine && <span className="block text-[10px] text-slate-500">Worn by: {getHeroDef(o.heroId).name}</span>}
               </button>
             );
           })}
-          {!inv.length && <p className="text-sm text-slate-500 p-3 col-span-full">ยังไม่มี{SLOT_LABEL[slot]}ที่ใช้ได้ — ไอเทมดรอปจากการสู้</p>}
+          {!inv.length && <p className="text-sm text-slate-500 p-3 col-span-full">No usable {SLOT_LABEL[slot]} yet — items drop from combat</p>}
         </div>
       </Panel>
-      <Confirm open={Boolean(move)} title="ย้ายไอเทม?" okLabel="ย้าย" okColor="blue"
+      <Confirm open={Boolean(move)} title="Move item?" okLabel="Move" okColor="blue"
         onOk={() => { act(() => api.equip(hero.uid, slot, move.item.uid)); setMove(null); }} onCancel={() => setMove(null)}>
-        {move && <p>ย้าย {itemName(move.item)} จาก {getHeroDef(move.from.heroId).name} ใช่ไหม</p>}
+        {move && <p>Move {itemName(move.item)} from {getHeroDef(move.from.heroId).name}?</p>}
       </Confirm>
     </div>
   );

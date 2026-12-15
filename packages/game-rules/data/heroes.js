@@ -4,17 +4,17 @@
 
 export const CLASS_INFO = Object.freeze({
   warrior: { label: 'Warrior', row: 'front', mult: { hp: 1.0, atk: 1.1, def: 1.0, spd: 1.0 }, crit: 5, critDmg: 150,
-    skill: { id: 'cleave', cd: 6, name: 'Cleave', text: 'ฟันศัตรูแถวหน้า 2 ตัว 160% ATK' } },
+    skill: { id: 'cleave', cd: 6, name: 'Cleave', text: 'Hits the 2 front enemies for 160% ATK' } },
   tank: { label: 'Tank', row: 'front', mult: { hp: 1.6, atk: 0.6, def: 1.6, spd: 0.85 }, crit: 3, critDmg: 150,
-    skill: { id: 'bulwark', cd: 8, name: 'Bulwark', text: 'ฟื้น HP ตัวเอง 15% และ DEF +60% ชั่วคราว' } },
+    skill: { id: 'bulwark', cd: 8, name: 'Bulwark', text: 'Heals self 15% HP and gains +60% DEF for a while' } },
   archer: { label: 'Archer', row: 'back', mult: { hp: 0.75, atk: 1.15, def: 0.7, spd: 1.15 }, crit: 15, critDmg: 150,
-    skill: { id: 'volley', cd: 7, name: 'Volley', text: 'ยิงศัตรูทุกตัว 90% ATK' } },
+    skill: { id: 'volley', cd: 7, name: 'Volley', text: 'Shoots every enemy for 90% ATK' } },
   mage: { label: 'Mage', row: 'back', mult: { hp: 0.7, atk: 1.3, def: 0.6, spd: 0.9 }, crit: 5, critDmg: 160,
-    skill: { id: 'fireball', cd: 8, name: 'Fireball', text: 'ระเบิดใส่ศัตรูทุกตัว 140% ATK' } },
+    skill: { id: 'fireball', cd: 8, name: 'Fireball', text: 'Blasts every enemy for 140% ATK' } },
   healer: { label: 'Healer', row: 'back', mult: { hp: 0.85, atk: 0.8, def: 0.8, spd: 0.95 }, crit: 5, critDmg: 150,
-    skill: { id: 'heal', cd: 7, name: 'Radiance', text: 'ฟื้น HP เพื่อนที่เลือดน้อยสุด 250% ATK และทุกคน 60%' } },
+    skill: { id: 'heal', cd: 7, name: 'Radiance', text: 'Heals the weakest ally for 250% ATK and everyone for 60%' } },
   assassin: { label: 'Assassin', row: 'front', mult: { hp: 0.8, atk: 1.25, def: 0.7, spd: 1.3 }, crit: 20, critDmg: 180, eva: 5,
-    skill: { id: 'backstab', cd: 6, name: 'Backstab', text: 'แทงศัตรูที่ HP น้อยสุด 280% ATK' } },
+    skill: { id: 'backstab', cd: 6, name: 'Backstab', text: 'Stabs the lowest-HP enemy for 280% ATK' } },
 });
 
 const hero = (id, name, rarity, cls, palette) => ({ id, name, rarity, class: cls, palette });

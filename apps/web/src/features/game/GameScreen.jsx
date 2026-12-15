@@ -103,7 +103,7 @@ export default function GameScreen() {
       const bag = playerRef.current.bag;
       if (loot.items.length && bag.used >= bag.max && Date.now() - (bagWarned.current ?? 0) > 30_000) {
         bagWarned.current = Date.now();
-        notify('Bag เต็ม — ไอเทมใหม่ถูกแปลงเป็น Gold', 'info');
+        notify('Bag full — new items are converted to Gold', 'info');
       }
     }));
     // The server keeps the summary and starts Stage 1 right after (RUN_RESTART_MS): fetch it then.
@@ -151,7 +151,7 @@ export default function GameScreen() {
             {!win && <FarmSummary summary={summary} />}
             {!player.team.length && (
               <div className="absolute inset-0 z-[15] flex items-center justify-center">
-                <Button color="orange" size="lg" onClick={() => open('heroes')}>จัดทีมก่อนเริ่มฟาร์ม</Button>
+                <Button color="orange" size="lg" onClick={() => open('heroes')}>Set up a team to start farming</Button>
               </div>
             )}
           </div>
@@ -185,13 +185,13 @@ function ProfileModal({ open, onClose, player }) {
   return (
     <Modal open={open} onClose={onClose} title={player.name} className="w-full max-w-sm">
       <div className="flex flex-col gap-2 text-sm">
-        <div className="flex justify-between"><span className="text-slate-400">เคลียร์ Stage 10</span><span className="font-pixel text-amber-300">{player.stats.clears} ครั้ง</span></div>
-        <div className="flex justify-between"><span className="text-slate-400">Nightmare ที่เปิดแล้ว</span><span className="font-pixel text-rose-300">{nightmareCount(player)} / {MAPS.length}</span></div>
+        <div className="flex justify-between"><span className="text-slate-400">Stage 10 clears</span><span className="font-pixel text-amber-300">{player.stats.clears}</span></div>
+        <div className="flex justify-between"><span className="text-slate-400">Nightmare unlocked</span><span className="font-pixel text-rose-300">{nightmareCount(player)} / {MAPS.length}</span></div>
         <div className="flex justify-between"><span className="text-slate-400">Collection</span><span className="font-pixel">{owned} / {HERO_CATALOG.length}</span></div>
-        <div className="flex justify-between"><span className="text-slate-400">ฮีโร่ทั้งหมด</span><span className="font-pixel">{player.heroes.length}</span></div>
-        <div className="flex justify-between"><span className="text-slate-400">ช่องทีม</span><span className="font-pixel">{player.teamSlots} / 8</span></div>
-        <Button color="gold" disabled title="Phase 3">เชื่อม Wallet (Phase 3)</Button>
-        <Button color="dark" onClick={onClose}>ปิด</Button>
+        <div className="flex justify-between"><span className="text-slate-400">Heroes owned</span><span className="font-pixel">{player.heroes.length}</span></div>
+        <div className="flex justify-between"><span className="text-slate-400">Team slots</span><span className="font-pixel">{player.teamSlots} / 8</span></div>
+        <Button color="gold" disabled title="Phase 3">Connect Wallet (Phase 3)</Button>
+        <Button color="dark" onClick={onClose}>Close</Button>
       </div>
     </Modal>
   );
