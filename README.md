@@ -44,9 +44,8 @@ Old saves (v1 or main-branch format) are rejected with 401; the client then retu
 - **Hero cards** (UI 2.5): stats and gear icons are gone. Large portrait, Name +Enhance, class icon, rarity + Lv, thick HP
   and SK gauges. A fallen hero turns grey with 💀 and a DEAD stamp. Full stats and gear are still in the tooltip.
 - **Menus** (UI 3–6): bigger window header and readable minimum text sizes inside every window (`.menu-body` in
-  `index.css`); Heroes and Bag use larger slots and gaps; Bag has category tabs on row 1 and one row of rarity pills with
-  `[All Classes]` (off on armour tabs) and a sort list (Newest / Highest Rarity / Lowest Rarity / Highest Enhance) on
-  row 2; Dungeon shows 3 + 2 large map cards.
+  `index.css`); Heroes and Bag use larger slots and gaps; Bag has category tabs on row 1 and one row of rarity pills on row 2
+  (the class filter and sort list from UI 5 were removed at the owner's request; items are newest first); Dungeon shows 3 + 2 large map cards.
 - **PixelLab UI art** (UI 8.2, Art 9), made with the PixelLab MCP and stored in `apps/web/src/assets/ui/`:
   - `panel.png` (9-slice stone + brass window/panel, `.pl-panel`) and `plaque.png` (button rail, `.px-btn` / `.btn-3d`),
     cut from the generated kit `kit_source.png`.

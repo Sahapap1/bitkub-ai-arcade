@@ -1,18 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { RARITIES, RARITY_COLOR, RARITY_LABEL, CLASSES, ITEM_SLOTS } from '@pwd/shared/constants';
-import { itemName, itemIcon, itemStats, getHeroDef, CLASS_INFO, classesForWeapon, SLOT_LABEL, SLOT_ICON, canUseWeapon } from '@pwd/game-rules';
+import { RARITIES, RARITY_COLOR, RARITY_LABEL, ITEM_SLOTS } from '@pwd/shared/constants';
+import { itemName, itemIcon, itemStats, getHeroDef, CLASS_INFO, classesForWeapon, SLOT_LABEL } from '@pwd/game-rules';
 import { usePlayer } from '../../state/PlayerContext.jsx';
 import { api } from '../../services/api.js';
 import { Button, Panel, Modal, RarityTag, Confirm, UiIcon } from '../../components/ui.jsx';
 import { statText } from '../heroes/GearPanel.jsx';
 
 /**
- * Bag (UI v5.3 5): 100 slots. Row 1 = 6 category tabs; row 2 = one row of rarity pills with [All Classes ▾] and
- * [Newest ▾] pinned right. The class filter only means something for weapons: on armour tabs it resets and greys out.
- * Epic+ items are NFTs and can go to the Market.
+ * Bag (UI v5.3 5): 100 slots. Row 1 = 6 category tabs; row 2 = one row of rarity pills. No class filter or sort list
+ * (removed at the owner's request): items are always newest first. Epic+ items are NFTs and can go to the Market.
  */
-const SORTS = [['new', 'Newest'], ['rarityHigh', 'Highest Rarity'], ['rarityLow', 'Lowest Rarity'], ['plus', 'Highest Enhance']];
-const ARMOR = new Set(['hat', 'shirt', 'pants', 'shoes']);
 export default function BagWindow({ open }) {
   const { player, act, notify } = usePlayer();
   const [selling, setSelling] = useState(null);
@@ -24,8 +21,6 @@ export default function BagWindow({ open }) {
   };
   const [tab, setTab] = useState('all');
   const [rarity, setRarity] = useState('all');
-  const [cls, setCls] = useState('all');
-  const [sort, setSort] = useState('new');
   const [uid, setUid] = useState(null);
   const [expand, setExpand] = useState(false);
   const newOnOpen = useRef(new Set(player.items.filter((i) => i.isNew).map((i) => i.uid)));
@@ -34,24 +29,13 @@ export default function BagWindow({ open }) {
     if (newOnOpen.current.size) act(() => api.markItemsSeen());
   }, [act]);
 
-  const armorTab = ARMOR.has(tab);
-  useEffect(() => { if (armorTab) setCls('all'); }, [armorTab]);
   const owner = (itemUid) => player.heroes.find((h) => Object.values(h.equip).includes(itemUid));
-  const list = useMemo(() => {
-    const order = (a, b) => player.items.indexOf(b) - player.items.indexOf(a);
-    const rank = (i) => RARITIES.indexOf(i.rarity);
-    const cmp = {
-      new: (a, b) => Number(newOnOpen.current.has(b.uid)) - Number(newOnOpen.current.has(a.uid)) || order(a, b),
-      rarityHigh: (a, b) => rank(b) - rank(a) || b.plus - a.plus || order(a, b),
-      rarityLow: (a, b) => rank(a) - rank(b) || a.plus - b.plus || order(a, b),
-      plus: (a, b) => b.plus - a.plus || rank(b) - rank(a) || order(a, b),
-    }[sort];
-    return player.items
-      .filter((i) => tab === 'all' || i.slot === tab)
-      .filter((i) => rarity === 'all' || i.rarity === rarity)
-      .filter((i) => cls === 'all' || i.slot !== 'weapon' || canUseWeapon(cls, i.kind))
-      .sort(cmp);
-  }, [player.items, tab, rarity, cls, sort]);
+  // Newest first (items seen for the first time on top).
+  const list = useMemo(() => player.items
+    .filter((i) => tab === 'all' || i.slot === tab)
+    .filter((i) => rarity === 'all' || i.rarity === rarity)
+    .sort((a, b) => Number(newOnOpen.current.has(b.uid)) - Number(newOnOpen.current.has(a.uid)) || player.items.indexOf(b) - player.items.indexOf(a)),
+  [player.items, tab, rarity]);
 
   const item = player.items.find((i) => i.uid === uid) ?? list[0];
   const { used, max } = player.bag;
@@ -71,23 +55,12 @@ export default function BagWindow({ open }) {
           <div className="flex gap-[clamp(6px,0.6vw,12px)] mb-2.5 flex-wrap items-center">
             {['all', ...ITEM_SLOTS].map((t) => <Button key={t} color={tab === t ? 'leather' : 'dark'} onClick={() => setTab(t)}>{t === 'all' ? 'All' : <span className="inline-flex items-center gap-1.5"><UiIcon name={`slot_${t}`} size="1.5em" />{SLOT_LABEL[t]}</span>}</Button>)}
           </div>
-          {/* Row 2: one row of rarity pills + [All Classes ▾] and [Newest ▾] pinned right. */}
-          <div className="flex gap-[clamp(4px,0.5vw,10px)] mb-3 items-center">
+          {/* Row 2: one row of rarity pills. */}
+          <div className="flex gap-[clamp(6px,0.6vw,12px)] mb-3 items-center">
             {['all', ...RARITIES].map((r) => (
               <Button key={r} size="sm" color={rarity === r ? 'leather' : 'dark'} onClick={() => setRarity(r)}
                 style={rarity === r || r === 'all' ? undefined : { color: RARITY_COLOR[r] }}>{r === 'all' ? 'All' : RARITY_LABEL[r]}</Button>
             ))}
-            <div className="flex-1" />
-            <span title={armorTab ? 'Armor fits all classes' : 'Filter weapons by class'}>
-              <select value={cls} onChange={(e) => setCls(e.target.value)} disabled={armorTab}
-                className="w-[clamp(100px,8.6vw,180px)] bg-black/50 border-2 border-line px-1 disabled:opacity-40 disabled:cursor-not-allowed">
-                <option value="all">All Classes</option>
-                {CLASSES.map((c) => <option key={c} value={c}>{CLASS_INFO[c].label}</option>)}
-              </select>
-            </span>
-            <select value={sort} onChange={(e) => setSort(e.target.value)} className="w-[clamp(96px,7.6vw,160px)] bg-black/50 border-2 border-line px-1" title="Sort">
-              {SORTS.map(([v, label]) => <option key={v} value={v}>{label}</option>)}
-            </select>
           </div>
           <div className="flex-1 overflow-auto scroll-thin">
             {/* 96×96 slots, 64 px icons, 16 px gaps on 1920×1080 (UI v5.3 5). */}
@@ -103,7 +76,7 @@ export default function BagWindow({ open }) {
                   {it.nft && <span className="absolute bottom-0 left-0.5 text-[7px] font-pixel text-cyan-300">NFT</span>}
                 </button>
               ))}
-              {Array.from({ length: tab === 'all' && rarity === 'all' && cls === 'all' ? Math.max(0, max - used) : 0 }, (_, i) => (
+              {Array.from({ length: tab === 'all' && rarity === 'all' ? Math.max(0, max - used) : 0 }, (_, i) => (
                 <div key={`empty${i}`} className="aspect-square bg-black/25 border-2 border-line/50" />
               ))}
             </div>
