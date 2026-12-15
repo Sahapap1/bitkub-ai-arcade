@@ -1,15 +1,16 @@
 import { useState } from 'react';
 import { RARITIES, RARITY_COLOR, RARITY_LABEL, ITEM_SLOTS } from '@pwd/shared/constants';
-import { getHeroDef, itemName, itemIcon, itemStats, canUseWeapon, WEAPON_KINDS, heroStats, SLOT_LABEL } from '@pwd/game-rules';
+import { getHeroDef, itemName, itemIcon, itemStats, canUseWeapon, WEAPON_KINDS, heroStats, SLOT_LABEL, SLOT_ICON } from '@pwd/game-rules';
 import { api } from '../../services/api.js';
 import { Button, Panel, Confirm } from '../../components/ui.jsx';
 import { heroImage } from '../../game/sprites/pixelArt.js';
 
-const statText = (s) => Object.entries(s).map(([k, v]) => `${k.toUpperCase()} +${v}`).join(' · ');
+const STAT_NAME = { hp: 'HP', atk: 'ATK', def: 'DEF', spd: 'SPD', crit: 'CRIT', critRes: 'CRIT RES', eva: 'EVA' };
+export const statText = (s) => Object.entries(s).map(([k, v]) => `${STAT_NAME[k] ?? k.toUpperCase()} +${v}${['crit', 'critRes', 'eva'].includes(k) ? '%' : ''}`).join(' · ');
 const rank = (r) => RARITIES.indexOf(r);
 
 /**
- * Gear (UI 5.3, v3.1 — moved from the Blacksmith to Heroes): weapon + armor per hero.
+ * Gear (UI v5.0 4): 5 slots per hero — ⚔ weapon (class-limited) · 🪖 hat · 🛡 shirt · 👖 pants · 🥾 shoes.
  * Click an item to wear it, ✕ on a slot to take it off. "Usable only" hides weapons the class cannot use.
  * A hero in the running team gets the change in the next Run (⏳).
  */
@@ -48,14 +49,19 @@ export default function GearPanel({ player, act, hero, initialSlot, onBack }) {
           return (
             <div key={s} className={`flex items-center gap-1 p-2 bg-black/40 border-2 ${slot === s ? 'border-amber-300' : 'border-line'}`}>
               <button type="button" onClick={() => setSlot(s)} className="flex-1 text-left">
-                <div className="font-pixel text-[10px] text-slate-400">{s === 'weapon' ? '⚔' : '🛡'} {SLOT_LABEL[s]}</div>
+                <div className="font-pixel text-[10px] text-slate-400">{SLOT_ICON[s]} {SLOT_LABEL[s]}</div>
                 {it ? <div className="text-xs" style={{ color: RARITY_COLOR[it.rarity] }}>{itemIcon(it)} {itemName(it)} {it.plus > 0 && `+${it.plus}`}</div> : <div className="text-xs text-slate-600">— ว่าง —</div>}
               </button>
               {it && <Button size="sm" color="dark" title="ถอดคืน Bag" onClick={() => act(() => api.equip(hero.uid, s, null))}>✕</Button>}
             </div>
           );
         })}
-        <div className="text-xs text-slate-300">ATK <span className="font-pixel">{hero.stats.atk}</span> · HP <span className="font-pixel">{hero.stats.hp}</span> · DEF <span className="font-pixel">{hero.stats.def}</span></div>
+        <div className="text-[11px] text-slate-300 grid grid-cols-2 gap-x-2">
+          <span>HP <span className="font-pixel">{hero.stats.hp}</span></span><span>ATK <span className="font-pixel">{hero.stats.atk}</span></span>
+          <span>DEF <span className="font-pixel">{hero.stats.def}</span></span><span>SPD <span className="font-pixel">{hero.stats.spd}</span></span>
+          <span>CRIT <span className="font-pixel">{hero.stats.crit}%</span></span><span>CRIT RES <span className="font-pixel">{hero.stats.critRes}%</span></span>
+          <span>EVA <span className="font-pixel">{hero.stats.eva}%</span></span>
+        </div>
         {hero.inRun && <p className="text-[11px] text-amber-300">ⓘ ฮีโร่ตัวนี้กำลังสู้ — เปลี่ยน Gear ได้ทันที มีผลใน Run ถัดไป ⏳</p>}
         <div className="flex flex-col gap-1.5 mt-auto">
           <div className="flex gap-1.5">
@@ -68,7 +74,7 @@ export default function GearPanel({ player, act, hero, initialSlot, onBack }) {
       <Panel className="flex-1 p-2 flex flex-col min-h-0">
         <div className="flex gap-1 mb-2 items-center flex-wrap">
           <span className="text-xs text-slate-400 mr-1">คลังไอเทม</span>
-          {ITEM_SLOTS.map((s) => <Button key={s} size="sm" color={slot === s ? 'blue' : 'dark'} onClick={() => setSlot(s)}>{SLOT_LABEL[s]}</Button>)}
+          {ITEM_SLOTS.map((s) => <Button key={s} size="sm" color={slot === s ? 'blue' : 'dark'} onClick={() => setSlot(s)}>{SLOT_ICON[s]} {SLOT_LABEL[s]}</Button>)}
           <label className="ml-2 text-xs flex items-center gap-1"><input type="checkbox" checked={usableOnly} onChange={(e) => setUsableOnly(e.target.checked)} />ใช้ได้เท่านั้น</label>
           <select value={rarity} onChange={(e) => setRarity(e.target.value)} className="bg-black/40 border-2 border-line text-xs px-1">
             <option value="all">ทุก Rarity</option>
@@ -83,10 +89,12 @@ export default function GearPanel({ player, act, hero, initialSlot, onBack }) {
             const o = owner(it.uid);
             const mine = o?.uid === hero.uid;
             const after = statsWith(it.uid);
-            const delta = after.atk - hero.stats.atk + (after.hp - hero.stats.hp) / 10 + (after.def - hero.stats.def);
+            const delta = after.atk - hero.stats.atk + (after.hp - hero.stats.hp) / 10 + (after.def - hero.stats.def) + (after.spd - hero.stats.spd)
+              + 2 * (after.crit - hero.stats.crit) + 1.5 * (after.critRes - hero.stats.critRes) + 4 * (after.eva - hero.stats.eva);
+            const diff = ['hp', 'atk', 'def', 'spd', 'crit', 'critRes', 'eva'].filter((k) => after[k] !== hero.stats[k]).map((k) => `${STAT_NAME[k]} ${hero.stats[k]} → ${after[k]}`).join(' · ');
             return (
               <button key={it.uid} type="button" disabled={!usable || mine} onClick={() => equip(it)}
-                title={`ATK ${hero.stats.atk} → ${after.atk} · HP ${hero.stats.hp} → ${after.hp} · DEF ${hero.stats.def} → ${after.def}`}
+                title={diff || 'ไม่เปลี่ยน'}
                 className={`text-left text-xs p-1.5 bg-black/40 border-2 hover:border-white disabled:hover:border-transparent ${!usable ? 'grayscale opacity-50' : ''} ${mine ? 'border-amber-300' : 'border-transparent'}`} style={{ color: RARITY_COLOR[it.rarity] }}>
                 {itemIcon(it)} {itemName(it)} {it.plus > 0 && <span className="text-amber-300">+{it.plus}</span>} {!usable && '🚫'}
                 <span className="block text-[10px] text-slate-400">{statText(itemStats(it))}</span>

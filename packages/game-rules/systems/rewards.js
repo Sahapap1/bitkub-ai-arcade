@@ -1,9 +1,9 @@
-import { RARITIES, GOLD_PER_WAVE } from '@pwd/shared/constants';
+import { GOLD_PER_STAGE, EXP_PER_STAGE, NIGHTMARE_REWARD } from '@pwd/shared/constants';
 import { createRng, hashSeed, pick, weightedPick } from '@pwd/shared/utils';
 import { ALL_WEAPON_KINDS } from '../data/items.js';
-import { waveInfo, rewardMultiplier } from './waves.js';
+import { stageInfo } from './waves.js';
 
-// Rewards are Gold, EXP and items (weapon / armor) only (GDD 4.11, v3.0). No hero drops.
+// Rewards are Gold, EXP and items only (no hero drops). What a map gives follows its farm (GDD v5.0 3.1) ⚙️.
 export const emptyLoot = () => ({ gold: 0, exp: 0, items: [] });
 
 export function addLoot(total, loot) {
@@ -13,37 +13,56 @@ export function addLoot(total, loot) {
   return total;
 }
 
-function rollItemRarity(rng, info) {
-  // Later maps / cycles shift the odds upward.
-  const bonus = info.mapIndex + info.cycle * 5 + (info.isMapBoss ? 2 : info.isMiniBoss ? 1 : 0);
-  const base = { common: 50, uncommon: 30, rare: 14, epic: 5, legendary: 0.9, mythic: 0.1 };
-  const weights = Object.fromEntries(RARITIES.map((r, i) => [r, base[r] * (1 + bonus * i * 0.35)]));
-  return weightedPick(rng, weights);
+// Gold / EXP weight and item drop chance per farm.
+const FARM = {
+  gold: { gold: 4, exp: 1, drop: 0.01, boss: 0.25 },
+  exp: { gold: 1, exp: 4, drop: 0.02, boss: 0.4 },
+  weapon: { gold: 1, exp: 1, drop: 0.18, boss: 2 },
+  hatShirt: { gold: 1, exp: 1, drop: 0.18, boss: 2 },
+  pantsShoes: { gold: 1, exp: 1, drop: 0.18, boss: 2 },
+};
+// Normal drops up to Rare; Nightmare drops Rare (base) to Mythic (GDD v5.0 3.2) ⚙️.
+const RARITY_WEIGHTS = {
+  normal: { common: 60, uncommon: 30, rare: 10 },
+  nightmare: { rare: 40, epic: 42, legendary: 15, mythic: 3 },
+};
+
+function rollRarity(rng, info) {
+  const base = RARITY_WEIGHTS[info.nightmare ? 'nightmare' : 'normal'];
+  // Bosses shift the odds upward: the rarer half of the table counts more.
+  const keys = Object.keys(base);
+  const bonus = info.isMapBoss ? 1.2 : info.isMiniBoss ? 0.6 : (info.stage - 1) * 0.04;
+  const w = Object.fromEntries(keys.map((r, i) => [r, base[r] * (1 + bonus * i)]));
+  return weightedPick(rng, w);
 }
 
+/** Number of items: fractional counts roll for the remainder. */
+const countFrom = (rng, x) => Math.floor(x) + (rng() < x - Math.floor(x) ? 1 : 0);
+
 /**
- * Loot for clearing one wave. Deterministic per (seed, wave, buffs) so the browser can show
- * the same numbers live that the server credits. mods: Run Buff totals (goldPct, dropPct).
+ * Loot for clearing one stage. Deterministic per (seed, stage) so the browser shows the same numbers live
+ * that the server credits. ctx = { mapIndex, nightmare } of the Run.
  */
-export function waveRewards({ wave, seed, mods = { goldPct: 0, dropPct: 0 } }) {
-  const info = waveInfo(wave);
-  const rng = createRng(hashSeed(seed, wave, 29));
-  const mult = rewardMultiplier(wave);
-  const bossMult = info.isMapBoss ? 20 : info.isMiniBoss ? 5 : 1; // Map Boss = special Gold bonus (GDD 4.3)
+export function stageRewards({ ctx, stage, seed }) {
+  const info = stageInfo(ctx, stage);
+  const farm = FARM[info.map.farm];
+  const rng = createRng(hashSeed(seed, stage, 29));
+  const boss = info.isMapBoss ? 6 : info.isMiniBoss ? 3 : 1;
+  const nm = info.nightmare ? NIGHTMARE_REWARD : 1;
+  const grow = 1 + 0.12 * (stage - 1);
 
   const loot = emptyLoot();
-  loot.gold = Math.round(GOLD_PER_WAVE * (1 + 0.05 * info.inCycle) * mult * bossMult * (1 + mods.goldPct / 100));
-  loot.exp = Math.round(20 * (1 + 0.05 * info.inCycle) * mult * (info.isMapBoss ? 5 : info.isMiniBoss ? 2 : 1));
-
-  const drop = 1 + mods.dropPct / 100;
-  const itemCount = info.isMapBoss ? 2 : info.isMiniBoss ? (rng() < 0.5 * drop ? 1 : 0) : rng() < 0.06 * drop ? 1 : 0;
-  for (let n = 0; n < itemCount; n += 1) {
-    const slot = rng() < 0.5 ? 'weapon' : 'armor';
+  loot.gold = Math.round(GOLD_PER_STAGE * farm.gold * grow * boss * nm);
+  loot.exp = Math.round(EXP_PER_STAGE * farm.exp * grow * boss * nm);
+  const chance = info.isMapBoss ? farm.boss : info.isMiniBoss ? farm.boss / 2 : farm.drop;
+  const count = countFrom(rng, chance);
+  for (let n = 0; n < count; n += 1) {
+    const slot = pick(rng, info.map.drops);
     loot.items.push({
-      uid: `i${seed.toString(36)}${wave.toString(36)}${n}`,
+      uid: `i${seed.toString(36)}${stage.toString(36)}${n}`,
       slot,
       kind: slot === 'weapon' ? pick(rng, ALL_WEAPON_KINDS) : slot,
-      rarity: rollItemRarity(rng, info),
+      rarity: rollRarity(rng, info),
       plus: 0,
     });
   }

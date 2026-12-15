@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
-import { TICK_MS, WAVE_TRANSITION_TICKS, SKILL_FIRST_CAST, BUFF_EVERY } from '@pwd/shared/constants';
+import { TICK_MS, WAVE_TRANSITION_TICKS, SKILL_FIRST_CAST, STAGES_PER_RUN } from '@pwd/shared/constants';
 import {
-  stepWave, waveInputs, waveInfo, skillCdTicks, getHeroDef, CLASS_INFO, heroHomeX, monsterHomeX, getBuff,
+  stepWave, stageInfo, skillCdTicks, getHeroDef, CLASS_INFO, heroHomeX, monsterHomeX, MAPS,
 } from '@pwd/game-rules';
 import { createBackdrop, preloadBackdrops, BASE_W, BASE_H, GROUND_Y } from '../backgrounds/backdrop.js';
 import { sheetFor, monsterSheetFor, monsterAnimId, sheetKey, animKey, preloadHeroSheets, createHeroAnims } from '../sprites/sheets.js';
@@ -38,14 +38,13 @@ function walkingAt(track, tick) {
 }
 
 /**
- * The battle: the home screen of the game (UI 2). It plays back the server-owned Run by
- * re-simulating each wave with the same deterministic engine, seed and buffs, so every hit
- * and every step shown is the real outcome (GDD 4.5: melee units walk in, ranged units follow).
- * With no Run (AUTO off, waiting for PLAY) the team idles at Wave 1.
+ * The battle: the home screen of the game (UI v5.0 2). It plays back the server-owned Run (Stage 1 → 10 of
+ * one map) by re-simulating each stage with the same deterministic engine and seed, so every hit and every
+ * step shown is the real outcome. Speed is locked at 1.5x. With no Run (no team yet) the team idles.
  *
  * Registry inputs: 'run' (run view or null), 'idleTeam' ([heroId]), 'serverNow' (fn), 'quality'.
- * game.events out: 'hud' (state for the React HUD), 'loot' (a wave was cleared),
- *                  'buffWave' (a buff wave started), 'defeat' (the team fell), 'map' (map changed).
+ * game.events out: 'hud' (state for the React HUD), 'loot' (a stage was cleared),
+ *                  'runEnd' (Stage 10 cleared or the team fell: the farm summary shows), 'map' (map changed).
  */
 export default class WaveRunScene extends Phaser.Scene {
   constructor() { super('wave-run'); }
@@ -91,9 +90,8 @@ export default class WaveRunScene extends Phaser.Scene {
       return;
     }
     const newRun = !this.view || this.view.id !== view.id;
-    const buffsChanged = !newRun && JSON.stringify(this.view.buffs) !== JSON.stringify(view.buffs);
     this.view = view;
-    // Paused (tab was away, GDD v4.1): the clock stands still until [▶ เล่นต่อ].
+    // Paused (the page was closed): the clock stands still until the page sends resume.
     this.clock = { tick: view.tick, at: this.serverNow(), speed: view.paused ? 0 : view.speed };
     if (newRun) {
       this.clearedLocal = new Map();
@@ -101,16 +99,16 @@ export default class WaveRunScene extends Phaser.Scene {
       this.revived = new Map();
       this.cur = null;
       this.incoming = null;
-      if (view.startWave === 1 && view.current.wave === 1) this.cameras.main.fadeIn(350, 0, 0, 0);
+      // A new Run starts at Stage 1: a short fade (map switch = fade to black + the map's name, UI v5.0 2.10).
+      if (view.current.wave === 1) this.cameras.main.fadeIn(view.current.startTick === 0 ? 500 : 350, 0, 0, 0);
       this.loadWave(view.current);
       return;
     }
     if (!this.cur || this.cur.cursor.wave !== view.current.wave) {
       // Keep the wave on screen if we are just one ahead of the server (normal at poll time).
-      const aheadOk = this.cur && this.cur.cursor.wave === view.current.wave + 1 && !buffsChanged;
+      const aheadOk = this.cur && this.cur.cursor.wave === view.current.wave + 1;
       if (!aheadOk) this.loadWave(view.current);
     }
-    // A newly picked buff counts from the next wave: the wave on screen stays as it is.
   }
 
   estTick() {
@@ -118,7 +116,7 @@ export default class WaveRunScene extends Phaser.Scene {
     return this.clock.tick + ((this.serverNow() - this.clock.at) / TICK_MS) * this.clock.speed;
   }
 
-  speedFactor() { return this.clock?.speed || this.view?.speed || 1; }
+  speedFactor() { return this.clock?.speed || 1.5; }
 
   // ---------- Idle (no Run) ----------
 
@@ -136,12 +134,11 @@ export default class WaveRunScene extends Phaser.Scene {
   // ---------- Waves ----------
 
   loadWave(cursorLike) {
-    const cursor = { wave: cursorLike.wave, tick: cursorLike.startTick ?? cursorLike.tick, state: cursorLike.startState ?? cursorLike.state, reviveUsed: cursorLike.reviveUsed };
+    const cursor = { wave: cursorLike.wave, tick: cursorLike.startTick ?? cursorLike.tick, state: cursorLike.startState ?? cursorLike.state };
     const prev = this.cur;
     const { summary, sim, next } = stepWave(this.view, cursor, true);
-    const { mods } = waveInputs(this.view, cursor);
-    this.cur = { cursor, summary, sim, next, mods, idx: 0, done: false, lastCast: new Map() };
-    const info = waveInfo(cursor.wave);
+    this.cur = { cursor, summary, sim, next, idx: 0, done: false, lastCast: new Map() };
+    const info = stageInfo(this.view, cursor.wave);
 
     const mapChanged = this.setBackdrop(info.mapIndex, info.nightmare);
     this.buildHeroes(this.view.team, cursor.state);
@@ -154,19 +151,20 @@ export default class WaveRunScene extends Phaser.Scene {
     this.incoming = null;
 
     if (mapChanged && prev) {
-      // New map: fade to black and show its name (UI 2.10). Nightmare: shake + warning.
-      this.cameras.main.fadeIn(500, 0, 0, 0);
-      if (info.nightmare && info.waveInMap === 1 && info.mapIndex === 0) {
+      // Map switch (UI v5.0 2.10): fade to black, then the map's name. Nightmare: shake + warning.
+      this.cameras.main.fadeIn(700, 0, 0, 0);
+      if (info.nightmare) {
         this.cameras.main.shake(500, 0.01);
-        this.showBanner('NIGHTMARE', `💀 ${info.map.nameEn} · CORRUPTED`, '#f87171');
+        this.showBanner(info.map.nameEn.toUpperCase(), '💀 NIGHTMARE · STAGE 1', '#f87171');
       } else {
-        this.showBanner(info.map.nameEn.toUpperCase(), `WAVE ${cursor.wave}`, '#fde68a');
+        this.showBanner(info.map.nameEn.toUpperCase(), 'NORMAL · STAGE 1', '#fde68a');
       }
     } else if (info.isMapBoss || info.isMiniBoss) {
       this.cameras.main.shake(250, 0.006);
-      this.showBanner('BOSS!', info.isMapBoss ? 'MAP BOSS' : 'MINI BOSS', '#f87171');
+      this.showBanner(info.isMapBoss ? '💀 BOSS!' : '⚔ MINI-BOSS!', `STAGE ${cursor.wave}/${STAGES_PER_RUN}`, '#f87171');
+    } else if (cursor.wave === 1 && prev) {
+      this.showBanner(`STAGE 1/${STAGES_PER_RUN}`, info.map.nameEn.toUpperCase(), '#fde68a');
     }
-    if (cursor.wave % BUFF_EVERY === 0) this.game.events.emit('buffWave', cursor.wave);
   }
 
   setBackdrop(mapIndex, nightmare) {
@@ -189,7 +187,7 @@ export default class WaveRunScene extends Phaser.Scene {
   }
 
   destroyUnits(list) {
-    list.forEach((s) => { s.sprite.destroy(); s.shadow.destroy(); s.bar.destroy(); s.icons?.destroy(); });
+    list.forEach((s) => { s.sprite.destroy(); s.shadow.destroy(); s.bar.destroy(); });
   }
 
   buildHeroes(team, state) {
@@ -211,7 +209,6 @@ export default class WaveRunScene extends Phaser.Scene {
         side: 'hero', maxHp: h.stats.hp, hp: state[i].hp,
         extra: { cls: h.class, idx: i, heroId: h.heroId, animId: h.heroId, animated: Boolean(sheet), bodyHeight: sheet ? (sheet.bodyHeight ?? sheet.frameHeight) * scale * sheet.scale : null },
       });
-      unit.icons = this.add.text(xs[i], 0, '', { fontSize: '7px' }).setOrigin(0.5, 1).setDepth(901);
       if (unit.hp <= 0) { unit.sprite.setVisible(false); unit.shadow.setVisible(false); unit.dead = true; }
       return unit;
     });
@@ -306,7 +303,7 @@ export default class WaveRunScene extends Phaser.Scene {
       u.sprite.y = u.home.y - (moving ? Math.abs(Math.sin(time / 90 + i)) * 2 : (u.side === 'monster' && u.kind !== 'normal' ? -Math.sin(time / 400 + i) * 1.2 : Math.sin(time / 300 + i) * 0.6));
     }
 
-    if (walking && local >= sim.ticks + WAVE_TRANSITION_TICKS) this.loadWave(this.cur.next);
+    if (walking && this.cur.next && local >= sim.ticks + WAVE_TRANSITION_TICKS) this.loadWave(this.cur.next);
 
     this.drawBars();
     this.hudTimer -= dt;
@@ -323,7 +320,7 @@ export default class WaveRunScene extends Phaser.Scene {
     cur.advance = Math.max(0, ...alive.map((u) => (trackX(cur.sim.tracks?.[u.key], cur.sim.ticks) ?? u.home.x) - u.home.x));
     cur.scrolled = 0;
     // Build the next pack now so it walks in with the scrolling ground (not on a map change: that fades to black).
-    if (cur.next && waveInfo(cur.next.wave).mapIndex === waveInfo(wave).mapIndex && waveInfo(cur.next.wave).cycle === waveInfo(wave).cycle) {
+    if (cur.next) {
       const { sim } = stepWave(this.view, cur.next, false);
       this.buildMonsters(sim.monsters);
       this.incoming = cur.next.wave;
@@ -332,17 +329,22 @@ export default class WaveRunScene extends Phaser.Scene {
       this.reported.add(wave);
       this.game.events.emit('loot', { wave, loot });
     }
+    // Stage 10 down: the Run is over, the farm summary shows and Stage 1 starts again (UI v5.0 2.8).
+    if (!cur.next) {
+      this.showBanner('STAGE CLEAR!', `${MAPS[this.view.mapIndex].nameEn.toUpperCase()} · BOSS DEFEATED`, '#fde047');
+      this.game.events.emit('runEnd', { runId: this.view.id, reason: 'cleared', stage: wave });
+    }
   }
 
   onDefeat(cur) {
-    this.showBanner('DEFEATED', `WAVE ${cur.cursor.wave}`, '#f87171');
-    this.game.events.emit('defeat', { runId: this.view.id, wave: cur.cursor.wave });
+    this.showBanner('DEFEATED', `STAGE ${cur.cursor.wave}/${STAGES_PER_RUN}`, '#f87171');
+    this.game.events.emit('runEnd', { runId: this.view.id, reason: 'wiped', stage: cur.cursor.wave });
   }
 
   /** After the tab was hidden we can be many waves behind: simulate forward without drawing. */
   catchUp(now) {
     let guard = 0;
-    while (this.cur.sim.cleared && now - this.cur.cursor.tick > this.cur.sim.ticks + WAVE_TRANSITION_TICKS * 2 && guard < 500) {
+    while (this.cur.sim.cleared && this.cur.next && now - this.cur.cursor.tick > this.cur.sim.ticks + WAVE_TRANSITION_TICKS * 2 && guard < 500) {
       const { cursor, summary, next } = this.cur;
       this.clearedLocal.set(cursor.wave, summary.loot);
       if (!this.reported.has(cursor.wave)) {
@@ -350,7 +352,7 @@ export default class WaveRunScene extends Phaser.Scene {
         this.game.events.emit('loot', { wave: cursor.wave, loot: summary.loot, quiet: true });
       }
       const step = stepWave(this.view, next, false);
-      this.cur = { cursor: next, summary: step.summary, sim: step.sim, next: step.next, mods: waveInputs(this.view, next).mods, idx: 0, done: false, lastCast: new Map() };
+      this.cur = { cursor: next, summary: step.summary, sim: step.sim, next: step.next, idx: 0, done: false, lastCast: new Map() };
       guard += 1;
     }
     if (guard) this.loadWave(this.cur.cursor);
@@ -396,6 +398,8 @@ export default class WaveRunScene extends Phaser.Scene {
       if (!fast) {
         if (h.heal) {
           this.floatText(tgt.sprite.x + 6, this.topY(tgt), `+${h.amount}`, '#4ade80', 8);
+        } else if (h.miss) {
+          this.floatText(tgt.sprite.x - 4, this.topY(tgt), 'Miss', '#9ca3af', 8); // EVA dodge (v5.0)
         } else {
           this.floatText(tgt.sprite.x - 4, this.topY(tgt), `${h.amount}`, h.crit ? '#fde047' : '#ffffff', h.crit ? 11 : 8);
           tgt.sprite.setTintFill(0xffffff);
@@ -418,7 +422,6 @@ export default class WaveRunScene extends Phaser.Scene {
     u.dead = true;
     this.tweens.killTweensOf(u.sprite);
     u.shadow.setVisible(false);
-    u.icons?.setVisible(false);
     if (u.side === 'monster') {
       if (u.animated) { u.sprite.anims.timeScale = 1; u.sprite.play(animKey(u.animId, 'die')); }
       this.tweens.add({ targets: u.sprite, alpha: 0, y: u.home.y + (u.animated ? 0 : 4), delay: u.animated ? 500 : 0, duration: 260, onComplete: () => u.sprite.setVisible(false) });
@@ -455,7 +458,6 @@ export default class WaveRunScene extends Phaser.Scene {
     this.tweens.killTweensOf(u.sprite);
     u.sprite.setVisible(true).setAlpha(1).setAngle(0);
     u.shadow.setVisible(true);
-    u.icons?.setVisible(true);
     if (u.animated) u.sprite.play(animKey(u.animId, 'idle'));
     if (this.quality === 'high') this.burst(u.sprite.x, u.sprite.y - 12, 0xfef08a);
   }
@@ -507,18 +509,15 @@ export default class WaveRunScene extends Phaser.Scene {
   }
 
   drawBars() {
-    // Up to 3 buff icons above our heroes' HP bars (UI 2.9).
-    const icons = this.view ? this.view.held.slice(-3).map((b) => getBuff(b.id)?.icon ?? '').join('') : '';
     for (const u of [...this.heroSprites, ...this.monsterSprites]) {
       u.bar.clear();
-      if (u.hp <= 0 || !u.sprite.visible || u.sprite.alpha < 0.5) { u.icons?.setText(''); continue; }
+      if (u.hp <= 0 || !u.sprite.visible || u.sprite.alpha < 0.5) continue;
       const w = u.kind === 'boss' ? 40 : u.kind === 'mini' ? 30 : 18;
       const x = u.sprite.x - w / 2;
       const y = this.topY(u) - 4;
       const pct = Math.max(0, Math.min(1, u.hp / u.maxHp));
       u.bar.fillStyle(0x000000, 0.8).fillRect(x - 1, y - 1, w + 2, 4);
       u.bar.fillStyle(u.side === 'hero' ? 0x4ade80 : 0xef4444).fillRect(x, y, Math.ceil(w * pct), 2);
-      if (u.icons) u.icons.setText(icons).setPosition(u.sprite.x, y - 1);
     }
   }
 
@@ -527,20 +526,21 @@ export default class WaveRunScene extends Phaser.Scene {
       this.game.events.emit('hud', { idle: true, wave: 1, heroes: [], unsyncedGold: 0 });
       return;
     }
-    const { cursor, sim, done, mods } = this.cur;
+    const { cursor, sim, done } = this.cur;
     const local = this.estTick() - cursor.tick;
     let unsyncedGold = 0;
-    let unsyncedWeapons = 0;
-    let unsyncedArmors = 0;
+    let unsyncedExp = 0;
+    let unsyncedItems = 0;
     let lastCleared = this.view.credited;
     for (const [w, l] of this.clearedLocal) {
       if (w > this.view.credited) {
         unsyncedGold += l.gold;
-        l.items.forEach((it) => { if (it.slot === 'weapon') unsyncedWeapons += 1; else unsyncedArmors += 1; });
+        unsyncedExp += l.exp;
+        unsyncedItems += l.items.length;
       }
       if (w > lastCleared) lastCleared = w;
     }
-    const info = waveInfo(cursor.wave);
+    const info = stageInfo(this.view, cursor.wave);
     const nowMs = this.time.now;
     this.game.events.emit('hud', {
       idle: false,
@@ -548,28 +548,18 @@ export default class WaveRunScene extends Phaser.Scene {
       wave: cursor.wave,
       mapName: info.map.name,
       mapIndex: info.mapIndex,
-      cycle: info.cycle,
       nightmare: info.nightmare,
-      waveInMap: info.waveInMap,
       isMiniBoss: info.isMiniBoss,
       isMapBoss: info.isMapBoss,
       lastCleared,
       unsyncedGold,
-      unsyncedWeapons,
-      unsyncedArmors,
+      unsyncedExp,
+      unsyncedItems,
       heroes: this.heroSprites.map((h, i) => {
         const member = this.view.team[i];
-        const cd = skillCdTicks(member.class, mods.cdReduce);
+        const cd = skillCdTicks(member.class);
         const last = this.cur.lastCast.get(h.key) ?? -cd * (1 - SKILL_FIRST_CAST);
         const s = member.stats;
-        // Stats in use this Run, buffs included (UI 2.8).
-        const live = {
-          atk: Math.round(s.atk * (1 + mods.atkPct / 100)),
-          def: Math.round(s.def * (1 + mods.defPct / 100)),
-          spd: Math.round(s.spd * (1 + mods.spdPct / 100)),
-          crit: s.crit + mods.crit,
-          critDmg: s.critDmg,
-        };
         return {
           uid: member.uid,
           heroId: member.heroId,
@@ -578,8 +568,7 @@ export default class WaveRunScene extends Phaser.Scene {
           cls: member.class,
           hp: h.hp,
           maxHp: h.maxHp,
-          stats: live,
-          buffed: { atk: mods.atkPct > 0, def: mods.defPct > 0, spd: mods.spdPct > 0, crit: mods.crit > 0 },
+          stats: { atk: s.atk, def: s.def, spd: s.spd, crit: s.crit, critDmg: s.critDmg, critRes: s.critRes ?? 0, eva: s.eva ?? 0 },
           skill: Math.max(0, Math.min(1, (local - last) / cd)),
           revived: (this.revived.get(i) ?? 0) > nowMs,
         };
@@ -587,6 +576,7 @@ export default class WaveRunScene extends Phaser.Scene {
       speed: this.speedFactor(),
       paused: Boolean(this.view.paused),
       defeated: done && !sim.cleared,
+      ended: done && (!sim.cleared || !this.cur.next),
     });
   }
 }

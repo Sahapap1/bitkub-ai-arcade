@@ -106,7 +106,8 @@ export const MENUS = [
 /**
  * Menu window (UI 4.1): one at a time, filling the battle area (status bar and hero cards included),
  * never the left panel or the Top Bar. Closes with ✕, Esc, the same menu button, or a click on the margin.
- * The header shows a small wave indicator and heroes alive, so the player knows the fight goes on.
+ * The header shows "Stage x/10 ▶ map (mode)" and heroes alive, so the player knows the fight goes on.
+ * `alert` = { text, color }: the farm summary toast at the top of the window when a Run ended (UI v5.0 2.8).
  */
 export function Window({ menu, onClose, waveTag, alive, alert, headerExtra, children }) {
   useEffect(() => {
@@ -123,11 +124,17 @@ export function Window({ menu, onClose, waveTag, alive, alert, headerExtra, chil
           <h1 className="font-pixel text-lg text-white drop-shadow-[2px_2px_0_#000]">{menu.title}</h1>
           {headerExtra}
           <div className="flex-1" />
-          <span className={`font-pixel text-[11px] px-2 py-0.5 bg-black/50 ${alert ? 'text-rose-400 animate-pulse' : 'text-slate-300'}`}>{alert ?? waveTag}</span>
+          <span className="font-pixel text-[11px] px-2 py-0.5 bg-black/50 text-slate-300">{waveTag}</span>
           {alive && <span className="font-pixel text-[11px] px-2 py-0.5 bg-black/50 text-slate-300" title="ฮีโร่ที่ยังมีชีวิต / ขนาดทีม">👥 {alive}</span>}
           <Button size="sm" color="dark" onClick={onClose} aria-label="Close">✕</Button>
         </div>
-        <div className="flex-1 min-h-0 overflow-hidden relative">{children}</div>
+        <div className="flex-1 min-h-0 overflow-hidden relative">
+          {children}
+          {alert && (
+            <div key={alert.key} className="absolute top-2 left-1/2 -translate-x-1/2 z-50 pointer-events-none px-panel px-3 py-1.5 font-pixel text-xs animate-summary whitespace-nowrap"
+              style={{ color: alert.color, borderColor: alert.color }}>{alert.text}</div>
+          )}
+        </div>
       </div>
     </>
   );

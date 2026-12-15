@@ -1,4 +1,4 @@
-// Game constants for GDD / UI v4.1. Values marked ⚙️ are tunable prototype values
+// Game constants for GDD / UI v5.0. Values marked ⚙️ are tunable prototype values
 // (GDD "⚙️ ปรับได้"); values marked ❓ are placeholders for open questions (GDD section 12).
 
 export const RARITIES = Object.freeze(['common', 'uncommon', 'rare', 'epic', 'legendary', 'mythic']);
@@ -14,8 +14,11 @@ export const RARITY_STAT_MULT = Object.freeze({ common: 1, uncommon: 1.3, rare: 
 export const CLASSES = Object.freeze(['warrior', 'tank', 'archer', 'mage', 'healer', 'assassin']);
 export const FRONT_ROW_CLASSES = Object.freeze(['warrior', 'tank', 'assassin']);
 
-// Items: 2 slots per hero, weapon + armor (GDD 5.2, v3.0). Weapons are limited by class.
-export const ITEM_SLOTS = Object.freeze(['weapon', 'armor']);
+// Items: 5 slots per hero (GDD v5.0 5.3). Weapons are limited by class; the rest fit everyone.
+export const ITEM_SLOTS = Object.freeze(['weapon', 'hat', 'shirt', 'pants', 'shoes']);
+// Only Epic+ heroes and items are NFTs and can be sold on the Marketplace (GDD v5.0 6).
+export const NFT_RARITIES = Object.freeze(['epic', 'legendary', 'mythic']);
+export const isNftRarity = (rarity) => NFT_RARITIES.includes(rarity);
 export const WEAPONS_BY_CLASS = Object.freeze({
   warrior: ['sword', 'axe'],
   tank: ['hammer', 'swordShield'],
@@ -36,68 +39,66 @@ export const ENHANCE_SUCCESS = Object.freeze([1, 1, 1, 0.75, 0.75, 0.75, 0.5, 0.
 export const heroEnhanceGold = (plus) => 1000 * (plus + 1); // ⚙️ + 1 duplicate
 export const itemEnhanceGold = (plus) => 500 * (plus + 1); // ⚙️ Gold only (v3.0: no stones)
 
-// Endless wave structure (GDD 4.1, 4.2, 5.4).
-export const WAVES_PER_MAP = 50;
-export const MAPS_PER_CYCLE = 5;
-export const WAVES_PER_CYCLE = WAVES_PER_MAP * MAPS_PER_CYCLE;
-export const MINI_BOSS_EVERY = 10;
-export const MAP_MULTIPLIER = 1.5;
-export const NIGHTMARE_MULTIPLIER = 3;
-export const WAVE_GROWTH = 0.06;
+// Dungeon (GDD v5.0 3): 5 maps, all open from the start, 10 stages each. Stage 8 = Mini-Boss, Stage 10 = Map Boss.
+// Normal is equally hard on every map; Nightmare (per map, after its Normal Stage 10) is much harder.
+export const STAGES_PER_RUN = 10;
+export const MINI_BOSS_STAGE = 8;
+export const BOSS_STAGE = 10;
+export const MAP_COUNT = 5;
+export const STAGE_BASE = 2.4; // ⚙️ enemy multiplier at Stage 1 (Normal) — balance: starters Lv1 reach Stage 5-6
+export const STAGE_GROWTH = 0.5; // ⚙️ +0.5 per stage
+export const NIGHTMARE_MULTIPLIER = 40; // ⚙️ Nightmare vs Normal: Epic+Legendary teams reach the boss, Legendary/Mythic clear it
 export const MINI_BOSS_MULT = 2.5;
 export const MAP_BOSS_MULT = 5;
 
-// HP recovery between waves (GDD 4.3): fraction of max HP. v4.0: the fallen stay down until the Run ends
-// (no Map Boss revive); the only ways back are the revive buff and the Resurrection of Legendary+ Healers.
-export const REGEN = Object.freeze({ wave: 0.05, miniBoss: 0.15, mapBoss: 0.35 });
-// Healer Resurrection (GDD v4.1 4.3) ⚙️: per Run charges and HP by rarity; cast time in ticks.
+// HP recovery between stages (GDD v5.0 4.3). A new Run (after Stage 10, a wipe or a map switch) is full HP for all.
+// The only way back during a Run is the Resurrection of Legendary+ Healers.
+export const REGEN = Object.freeze({ stage: 0.05, miniBoss: 0.15 });
+// Healer Resurrection (GDD 4.3) ⚙️: per Run charges and HP by rarity; cast time in ticks.
 export const RESURRECTION = Object.freeze({ legendary: { charges: 1, hp: 0.25 }, mythic: { charges: 2, hp: 0.4 } });
 export const RESURRECT_CAST_TICKS = 15; // 1.5 s at x1
 
-// Team slots unlocked by Best Wave (GDD 4.6).
-// Team slots 3 → 8 (GDD v3.3 4.6): each needs a Best Wave AND Gold, bought in order at the Blacksmith.
+// Team slots 3 → 8 (GDD v5.0 4.4): Gold only, bought in order at the Blacksmith ⚙️.
 export const TEAM_SLOT_UNLOCKS = Object.freeze([
-  { slots: 3, wave: 0, cost: 0 }, { slots: 4, wave: 50, cost: 150_000 }, { slots: 5, wave: 100, cost: 300_000 },
-  { slots: 6, wave: 150, cost: 650_000 }, { slots: 7, wave: 250, cost: 1_300_000 }, { slots: 8, wave: 500, cost: 2_700_000 },
+  { slots: 3, cost: 0 }, { slots: 4, cost: 500_000 }, { slots: 5, cost: 900_000 },
+  { slots: 6, cost: 1_400_000 }, { slots: 7, cost: 2_200_000 }, { slots: 8, cost: 3_200_000 },
 ]);
 export const START_TEAM_SLOTS = 3;
 export const MAX_TEAM_SLOTS = 8;
 
 // Run timing: the simulation runs in ticks. At speed x1 one tick = 100 ms.
 export const TICK_MS = 100;
-export const WAVE_TRANSITION_TICKS = 20;
-export const RUN_SPEEDS = Object.freeze([1, 2, 3]); // GDD 4.5
-// Waves have no time limit (GDD 4.1). To guarantee every wave ends, damage on both sides
-// ramps up after ENRAGE_AFTER_TICKS (+ENRAGE_STEP per 10 s). Engine detail, not a design rule.
+export const WAVE_TRANSITION_TICKS = 20; // walk to the next stage
+export const GAME_SPEED = 1.5; // locked for good (GDD v5.0 4.2): no x1/x2/x3, no AUTO button
+// Stages have no time limit. To guarantee every stage ends, damage on both sides ramps up after
+// ENRAGE_AFTER_TICKS (+ENRAGE_STEP per 10 s). Engine detail, not a design rule.
 export const ENRAGE_AFTER_TICKS = 600;
 export const ENRAGE_STEP = 0.25;
-export const DEFEAT_SCREEN_MS = 1000; // "ทีมพ่ายแพ้" with AUTO off, then PLAY (UI 2.8) ⚙️
-export const AUTO_RESTART_MS = 2000; // AUTO on: the next Run starts 2 s after the wipe (GDD v4.0 4.1)
-// No offline play (GDD v4.1 9): the Run pauses when the tab is hidden or no heartbeat came for this long ⚙️.
-export const HEARTBEAT_TIMEOUT_MS = 5000;
+// After Stage 10 or a wipe the farm summary shows and Stage 1 starts again right away (UI v5.0 2.8).
+export const RUN_RESTART_MS = 1500; // short fade back to Stage 1 ⚙️
+export const SUMMARY_SHOW_MS = 4000;
+// Switching tabs does not pause (GDD v5.0 9). Closing the page does (pagehide), and as a fallback a Run pauses when
+// no heartbeat came for this long (background tabs throttle timers to about once a minute) ⚙️.
+export const HEARTBEAT_TIMEOUT_MS = 3 * 60 * 1000;
 export const HEARTBEAT_EVERY_MS = 2000;
 
-// Skills fire on a cooldown (GDD 4.5, v3.0). First cast of a wave comes after half the cooldown.
+// Skills fire on a cooldown (GDD 5.4). First cast of a stage comes after half the cooldown.
 export const SKILL_FIRST_CAST = 0.5;
 
-// Run Buff (GDD 4.8).
-export const BUFF_EVERY = 12;
-export const BUFF_CHOICES = 2; // v4.0
-// AUTO picks for the player (GDD v4.0 4.5): fewest held category first, ties → Uncommon, then this order.
-export const BUFF_CATEGORY_ORDER = Object.freeze(['attack', 'defense', 'recovery', 'speed', 'reward', 'special']);
-export const BUFF_MAX = 8;
-export const BUFF_UNCOMMON_CHANCE = 0.3; // ❓ rate not decided
+// Combat caps for the v5.0 stats ⚙️.
+export const EVA_CAP = 40; // % chance to dodge a hit
+export const CRIT_RES_CAP = 100;
 
-// Bag (GDD 4.11). Gold does not use slots.
-export const BAG_START_SLOTS = 50;
+// Bag (GDD v5.0 4.5). Gold does not use slots.
+export const BAG_START_SLOTS = 100;
 // ❓ GDD 4.11: Bag full → proposed: new items turn into Gold automatically.
 export const ITEM_GOLD_VALUE = Object.freeze({ common: 50, uncommon: 120, rare: 300, epic: 800, legendary: 2000, mythic: 5000 });
 
-// Economy: Gold only (GDD 7.1, v3.0).
-export const STARTING_GOLD = 10000; // ⚙️
-export const GOLD_PER_WAVE = 30; // ⚙️
-export const REWARD_PER_MAP = 0.2; // +20% per map
-export const REWARD_PER_CYCLE = 2; // x2 per Nightmare cycle
+// Economy: Gold only. Farming by map (GDD v5.0 3.1) ⚙️.
+export const STARTING_GOLD = 10000;
+export const GOLD_PER_STAGE = 40;
+export const EXP_PER_STAGE = 25;
+export const NIGHTMARE_REWARD = 6; // Gold / EXP ×6 in Nightmare
 
 // Summon: Gold only (GDD 5.1, v3.0).
 export const SUMMON_RATES = Object.freeze({ mythic: 0.003, legendary: 0.017, epic: 0.06, rare: 0.12, uncommon: 0.25, common: 0.55 }); // v4.0

@@ -1,34 +1,32 @@
 import {
-  STARTING_GOLD, SUMMON_COST, RUN_SPEEDS, WAVES_PER_MAP, BAG_START_SLOTS, ITEM_GOLD_VALUE,
-  DEFEAT_SCREEN_MS, AUTO_RESTART_MS, HEARTBEAT_TIMEOUT_MS, TEAM_SLOT_UNLOCKS, START_TEAM_SLOTS,
+  STARTING_GOLD, SUMMON_COST, BAG_START_SLOTS, ITEM_GOLD_VALUE, RUN_RESTART_MS, HEARTBEAT_TIMEOUT_MS,
+  TEAM_SLOT_UNLOCKS, START_TEAM_SLOTS, MAP_COUNT, BOSS_STAGE, ITEM_SLOTS, isNftRarity, GAME_SPEED, RARITIES,
 } from '@pwd/shared/constants';
 import { randomId, hashSeed } from '@pwd/shared/utils';
 import { STARTER_HEROES, getHeroDef, CLASS_INFO } from '../data/heroes.js';
-import { getBuff } from '../data/buffs.js';
+import { MAPS } from '../data/maps.js';
+import { emptyEquip } from '../data/items.js';
 import { heroStats, powerScore } from './stats.js';
-import {
-  nextTeamSlot, unlockedCheckpoints, unlockedCycles, addExp, expToNext, levelCap,
-} from './progression.js';
+import { nextTeamSlot, addExp, expToNext, levelCap } from './progression.js';
 import { rollSummon } from './gacha.js';
 import { isHeroLocked, inRun, fodderFor } from './blacksmith.js';
-import { chooseBuff, heldBuffs } from './buffs.js';
 import {
-  createRun, advanceRun, takeFinishedLoot, runTickAt, timeAtTick, setRunSpeed, currentSpeed, currentWave, pauseRun, resumeRun,
+  createRun, advanceRun, takeFinishedLoot, runTickAt, timeAtTick, currentWave, pauseRun, resumeRun,
 } from '../engine/run.js';
 import { fail } from './errors.js';
 
 export { GameError } from './errors.js';
 
-// Saves from older prototypes (Stage RPG / v1 Stamina) use another shape; the API treats them as unknown.
-export const SAVE_VERSION = 3;
+// v5.0 saves: 5 maps × 10 stages. Older saves (Endless Wave) are migrated in syncPlayer.
+export const SAVE_VERSION = 5;
 
 export const newHero = (heroId, now) => ({
   uid: randomId('h'), heroId, level: 1, exp: 0, plus: 0,
-  equip: { weapon: null, armor: null }, isNew: true, obtainedAt: now,
+  equip: emptyEquip(), isNew: true, obtainedAt: now,
 });
 
 export function createPlayer({ id, name, now }) {
-  // ❓ GDD 4.9: whether the 3 starter heroes are free NFTs is still open; they are given for now.
+  // ❓ GDD 11.1: the 3 starter heroes are tied to the account (Common/Uncommon are not sellable anyway).
   const heroes = STARTER_HEROES.map((heroId) => ({ ...newHero(heroId, now), isNew: false }));
   return {
     v: SAVE_VERSION,
@@ -36,43 +34,43 @@ export function createPlayer({ id, name, now }) {
     name,
     createdAt: now,
     gold: STARTING_GOLD,
-    bestWave: 0,
     heroes,
     items: [],
     bagSlots: BAG_START_SLOTS,
     teamSlots: START_TEAM_SLOTS,
     team: heroes.map((h) => h.uid),
     pity: 0,
-    auto: true, // AUTO is on by default (GDD 4.3)
-    speed: 1,
+    map: { index: 0, nightmare: false }, // where the team farms now (GDD v5.0 3)
+    cleared: {}, // mapId -> { normal: true, nightmare: true } — Stage 10 beaten (opens that map's Nightmare)
     run: null,
-    lastDefeat: null,
+    lastSummary: null, // farm summary of the last finished Run (UI v5.0 2.8)
     lastSeen: now,
-    stats: { runs: 0, summons: 0, defeats: 0, itemsToGold: 0 },
+    stats: { runs: 0, summons: 0, defeats: 0, clears: 0, itemsToGold: 0 },
     settings: { sound: true, graphics: 'high' },
   };
 }
 
 const itemsMap = (player) => new Map(player.items.map((i) => [i.uid, i]));
 
-/** Team snapshot for a new Run: stats are locked until the Run ends (GDD 4.3). */
+/** Team snapshot for a new Run: stats are locked until the Run ends (GDD v5.0 4.1). */
 function snapshotTeam(player) {
   const items = itemsMap(player);
   return player.team.map((uid) => {
     const h = player.heroes.find((x) => x.uid === uid);
+    if (!h) return null;
     const def = getHeroDef(h.heroId);
     return { uid: h.uid, heroId: h.heroId, class: def.class, row: CLASS_INFO[def.class].row, level: h.level, plus: h.plus, stats: heroStats(h, items) };
   }).filter(Boolean);
 }
 
-function beginRun(player, { startWave, seed, runId, now }) {
+function beginRun(player, { seed, runId, now }) {
   if (!player.team.length) fail('EMPTY_TEAM', 'ยังไม่ได้จัดทีม');
-  player.run = createRun({ id: runId, team: snapshotTeam(player), startWave, seed, now, speed: player.speed, bestAtStart: player.bestWave, auto: player.auto });
+  player.run = createRun({ id: runId, team: snapshotTeam(player), mapIndex: player.map.index, nightmare: player.map.nightmare, seed, now });
   player.stats.runs += 1;
   return player.run;
 }
 
-/** Puts finished-wave loot into the account at once (GDD 4.11). A full Bag turns new items into Gold (❓ proposal). */
+/** Puts finished-stage loot into the account at once (GDD 4.5). A full Bag turns new items into Gold. */
 function creditLoot(player, run, tick) {
   const { loot, lastCleared } = takeFinishedLoot(run, tick);
   player.gold += loot.gold;
@@ -87,84 +85,103 @@ function creditLoot(player, run, tick) {
   if (loot.exp) {
     for (const member of run.team) {
       const hero = player.heroes.find((h) => h.uid === member.uid);
-      if (hero) addExp(hero, loot.exp); // ❓ GDD 4.3: the new level counts from the next Run
+      if (hero) addExp(hero, loot.exp); // ❓ GDD 11.4: the new level counts from the next Run
     }
   }
-  if (lastCleared) player.bestWave = Math.max(player.bestWave, lastCleared);
+  // Stage 10 of a map beaten: that map's Nightmare opens (GDD v5.0 3.2).
+  if (lastCleared === BOSS_STAGE) {
+    const id = MAPS[run.mapIndex].id;
+    player.cleared[id] = { ...player.cleared[id], [run.nightmare ? 'nightmare' : 'normal']: true };
+  }
 }
 
-function endRun(player, reason, now) {
+/** Ends the Run and keeps its farm summary (UI v5.0 2.8). */
+function endRun(player, reason, at) {
   const run = player.run;
   const items = run.totals.items;
-  player.lastDefeat = {
+  player.lastSummary = {
     runId: run.id,
-    reason,
-    startWave: run.startWave,
-    reachedWave: run.endWave ?? currentWave(run, runTickAt(run, now))?.wave ?? run.startWave,
+    reason, // 'cleared' | 'wiped' | 'switch'
+    mapIndex: run.mapIndex,
+    nightmare: run.nightmare,
+    stage: run.endWave ?? currentWave(run, runTickAt(run, at))?.wave ?? 1,
     gold: run.totals.gold,
-    weapons: items.filter((i) => i.slot === 'weapon').length,
-    armors: items.filter((i) => i.slot === 'armor').length,
-    at: now,
+    exp: run.totals.exp,
+    items: items.map((i) => ({ slot: i.slot, kind: i.kind, rarity: i.rarity })),
+    at,
   };
   if (reason === 'wiped') player.stats.defeats += 1;
+  if (reason === 'cleared') player.stats.clears += 1;
   player.run = null;
 }
 
+/** Saves from before v5.0: 2 item slots → 5, Endless Wave runs dropped, Best Wave forgotten. */
+function migrate(player) {
+  if (player.v >= SAVE_VERSION) return;
+  for (const it of player.items) if (it.slot === 'armor') { it.slot = 'shirt'; it.kind = 'shirt'; }
+  for (const h of player.heroes) {
+    const old = h.equip ?? {};
+    h.equip = { ...emptyEquip(), weapon: old.weapon ?? null, shirt: old.shirt ?? old.armor ?? null };
+    for (const slot of ITEM_SLOTS) if (h.equip[slot] === undefined) h.equip[slot] = null;
+  }
+  player.map ??= { index: 0, nightmare: false };
+  player.cleared ??= {};
+  player.bagSlots = Math.max(player.bagSlots ?? 0, BAG_START_SLOTS);
+  player.stats = { clears: 0, ...player.stats };
+  player.teamSlots ??= Math.max(START_TEAM_SLOTS, Math.min(player.team.length, 8));
+  delete player.bestWave; delete player.lastDefeat; delete player.lastAway; delete player.auto; delete player.speed;
+  player.run = null;
+  player.v = SAVE_VERSION;
+}
+
 /**
- * Brings the player up to `now`: simulates the Run, credits loot, ends a wiped Run after the defeat
- * screen and, with AUTO on, starts the next Run at Wave 1 two seconds after the wipe (GDD v4.0 4.1).
- * No offline play (GDD v4.1 9): when no heartbeat came for HEARTBEAT_TIMEOUT_MS the Run is paused at
- * that moment, so nothing is simulated or earned while the player is away.
+ * Brings the player up to `now`: simulates the Run, credits loot and, when a Run ends (Stage 10 cleared or
+ * the team wiped), keeps the farm summary and starts Stage 1 of the same map again (GDD v5.0 4.1).
+ * Switching tabs does not pause; a closed page does (pagehide → pause, or no heartbeat for HEARTBEAT_TIMEOUT_MS).
  * Call before every read or action. Mutates player.
  */
 export function syncPlayer(player, now) {
-  player.teamSlots ??= Math.max(START_TEAM_SLOTS, Math.min(player.team.length, 8)); // saves made before v3.2
-  delete player.lastAway; // v4.0: no offline summary any more
-  if (player.run) { // Runs saved before v4.0
-    player.run.autoPicks ??= [];
-    player.run.auto ??= player.auto;
-    player.run.speed ??= player.run.timing.segments.at(-1).speed || player.speed;
-    player.run.paused ??= null;
-  }
+  migrate(player);
   const prevSeen = player.lastSeen ?? now;
   const lostAt = now - prevSeen > HEARTBEAT_TIMEOUT_MS ? prevSeen + HEARTBEAT_TIMEOUT_MS : null;
 
-  for (let guard = 0; guard < 100 && player.run; guard += 1) {
+  for (let guard = 0; guard < 200 && player.run; guard += 1) {
     const run = player.run;
     if (lostAt !== null && !run.paused) pauseRun(run, lostAt);
     const tick = runTickAt(run, now);
     advanceRun(run, tick);
     creditLoot(player, run, tick);
     if (!run.ended) break;
-    const wipeAt = timeAtTick(run, run.endTick);
-    const restartAt = wipeAt + (player.auto ? AUTO_RESTART_MS : DEFEAT_SCREEN_MS);
-    if (now < restartAt) break; // the defeat screen is still up
-    endRun(player, 'wiped', wipeAt);
-    if (!player.auto) break;
-    beginRun(player, { startWave: 1, seed: hashSeed(run.seed, player.stats.runs), runId: randomId('r'), now: restartAt });
+    const endAt = timeAtTick(run, run.endTick);
+    if (now < endAt) break;
+    endRun(player, run.endReason, endAt);
+    const at = endAt + RUN_RESTART_MS;
+    beginRun(player, { seed: hashSeed(run.seed, player.stats.runs), runId: randomId('r'), now: at });
+    // The page was closed while this Run was ending: the next Run waits too.
+    const closedAt = run.paused?.at ?? (lostAt !== null ? lostAt : null);
+    if (closedAt !== null) pauseRun(player.run, Math.max(at, closedAt));
   }
 
   player.lastSeen = now;
-  // AUTO on and nothing running: play on from Wave 1.
-  if (!player.run && player.auto && player.team.length) {
-    beginRun(player, { startWave: 1, seed: hashSeed(Math.floor(now / 1000), player.stats.runs, 99), runId: randomId('r'), now });
+  if (!player.run && player.team.length) {
+    beginRun(player, { seed: hashSeed(Math.floor(now / 1000), player.stats.runs, 99), runId: randomId('r'), now });
   }
   return player;
 }
 
-/** The tab was hidden / closed (UI 2.9): the Run stops at once. */
+/** The page was closed (pagehide): the Run stops (no offline farming, GDD v5.0 4.1). */
 export function pausePlayerRun(player, now) {
-  if (player.run && !player.run.ended) pauseRun(player.run, now);
+  if (player.run) pauseRun(player.run, now); // also while a Run is ending: the restart waits too
 }
 
-/** [▶ เล่นต่อ]: the Run goes on from the same wave. */
+/** The page is open again: the Run goes on from where it stopped. */
 export function resumePlayerRun(player, now) {
   if (player.run) resumeRun(player.run, now);
 }
 
 // ---------- Team ----------
 
-/** Team changes are allowed during a Run and take effect in the next Run (GDD 4.3). */
+/** Team changes are allowed during a Run and take effect in the next Run (Stage 1 or a map switch, GDD 4.1). */
 export function setTeam(player, heroUids) {
   const unique = [...new Set(heroUids)];
   if (unique.length === 0) fail('EMPTY_TEAM', 'ต้องมีฮีโร่ในทีมอย่างน้อย 1 ตัว');
@@ -174,11 +191,10 @@ export function setTeam(player, heroUids) {
   player.team = unique;
 }
 
-/** Buy the next team slot: Best Wave reached and Gold paid (GDD 4.6, Blacksmith > ขยายช่องทีม). */
+/** Buy the next team slot with Gold only (GDD v5.0 4.4, Blacksmith > ขยายช่องทีม). */
 export function buyTeamSlot(player) {
   const next = nextTeamSlot(player.teamSlots);
   if (!next) fail('TEAM_MAX', 'ช่องทีมครบ 8 ช่องแล้ว');
-  if (player.bestWave < next.wave) fail('WAVE_LOW', `ต้องถึง Best Wave ${next.wave} ก่อน`);
   if (player.gold < next.cost) fail('NO_GOLD', 'Gold ไม่พอ');
   player.gold -= next.cost;
   player.teamSlots = next.slots;
@@ -195,7 +211,7 @@ export function markItemsSeen(player) {
 
 // ---------- Shop ----------
 
-/** Summon with Gold only (GDD 5.1, v3.0). Every hero is an NFT. */
+/** Summon with Gold only (GDD 5.1). Epic+ heroes are NFTs (GDD v5.0 6). */
 export function summon(player, { count }, rng, now) {
   const cost = SUMMON_COST[count];
   if (player.gold < cost) fail('NOT_ENOUGH_GOLD', 'Gold ไม่พอ');
@@ -217,63 +233,46 @@ export function summon(player, { count }, rng, now) {
 
 // ---------- Runs ----------
 
-/** PLAY (Wave 1) or start from a Checkpoint (GDD 4.4). A Run in progress ends; its buffs are lost. */
-export function startRun(player, { startWave }, { now, seed, runId }) {
-  if (!unlockedCheckpoints(player.bestWave).includes(startWave)) fail('BAD_CHECKPOINT', 'Checkpoint นี้ยังไม่ปลดล็อก');
-  if (player.run) endRun(player, 'checkpoint', now);
-  return beginRun(player, { startWave, seed, runId, now });
-}
+/** Is Nightmare open on this map? (its Normal Stage 10 was beaten, GDD v5.0 3.2) */
+export const nightmareOpen = (player, mapIndex) => Boolean(player.cleared?.[MAPS[mapIndex].id]?.normal);
 
-export function changeRunSpeed(player, speed, now) {
-  if (!RUN_SPEEDS.includes(speed)) fail('BAD_SPEED', 'ความเร็วไม่ถูกต้อง');
-  player.speed = speed;
-  if (player.run) setRunSpeed(player.run, speed, now);
-}
-
-export function setAuto(player, auto) {
-  player.auto = Boolean(auto);
-  if (player.run) player.run.auto = player.auto;
-}
-
-/** Pick (or skip with null) the open Run Buff choice. It counts from the next wave (GDD 4.8). */
-export function pickBuff(player, { buffId, replace }) {
-  const run = player.run ?? fail('NO_RUN', 'ไม่มี Run');
-  if (run.ended) fail('RUN_ENDED', 'ทีมพ่ายแพ้แล้ว — บัฟหายทั้งหมด');
-  return chooseBuff(run, { buffId, replace }, run.cursor.wave);
+/**
+ * [▶ เข้าฟาร์มแมพนี้] (GDD v5.0 4.1): switch map / mode at once, free, always from Stage 1 with full HP.
+ * The current Run ends (its farm so far is kept and summarised).
+ */
+export function startRun(player, { mapIndex, nightmare = false }, { now, seed, runId }) {
+  if (mapIndex < 0 || mapIndex >= MAP_COUNT) fail('BAD_MAP', 'ไม่พบแมพนี้');
+  if (nightmare && !nightmareOpen(player, mapIndex)) fail('NIGHTMARE_LOCKED', 'ต้องเคลียร์ Stage 10 (Normal) ของแมพนี้ก่อน');
+  if (player.run) endRun(player, 'switch', now);
+  player.map = { index: mapIndex, nightmare: Boolean(nightmare) };
+  return beginRun(player, { seed, runId, now });
 }
 
 // ---------- Views ----------
-
-const buffView = (b) => {
-  const d = getBuff(b.id ?? b);
-  return { id: d.id, name: d.name, text: d.text, icon: d.icon, rarity: d.rarity, fromWave: b.fromWave };
-};
 
 /** What the browser needs to play back the Run from now on. */
 export function runView(run, now) {
   const tick = runTickAt(run, now);
   const cur = currentWave(run, tick);
   const current = cur
-    ? { wave: cur.wave, startTick: cur.startTick, startState: cur.startState, reviveUsed: cur.reviveUsed }
-    : { wave: run.cursor.wave, startTick: run.cursor.tick, startState: run.cursor.state, reviveUsed: run.cursor.reviveUsed };
+    ? { wave: cur.wave, startTick: cur.startTick, startState: cur.startState }
+    : { wave: run.cursor.wave, startTick: run.cursor.tick, startState: run.cursor.state };
+  const items = run.totals.items;
   return {
     id: run.id,
     seed: run.seed,
-    startWave: run.startWave,
+    mapIndex: run.mapIndex,
+    nightmare: run.nightmare,
     team: run.team,
-    bestAtStart: run.bestAtStart,
-    speed: currentSpeed(run),
+    speed: run.paused ? 0 : GAME_SPEED,
     tick,
     current,
     credited: run.credited,
-    buffs: run.buffs,
-    held: heldBuffs(run.buffs).map(buffView),
-    offer: run.offer ? { wave: run.offer.wave, choices: run.offer.choices.map(buffView) } : null,
-    autoPicks: (run.autoPicks ?? []).map((p) => ({ wave: p.wave, buff: buffView(p.buffId) })),
     paused: run.paused,
     ended: run.ended,
+    endReason: run.endReason,
     endWave: run.endWave,
-    totals: { gold: run.totals.gold, weapons: run.totals.items.filter((i) => i.slot === 'weapon').length, armors: run.totals.items.filter((i) => i.slot === 'armor').length },
+    totals: { gold: run.totals.gold, exp: run.totals.exp, items: items.length, best: items.reduce((b, i) => (RARITIES.indexOf(i.rarity) > RARITIES.indexOf(b) ? i.rarity : b), 'common') },
   };
 }
 
@@ -299,6 +298,7 @@ export function playerView(player, now) {
       inRun: inRun(player, h.uid),
       pending: snap ? pendingDiff(stats, snap.stats) : null,
       duplicates: fodderFor(player, h).length,
+      nft: isNftRarity(getHeroDef(h.heroId).rarity),
       expToNext: expToNext(h.level),
       levelCap: levelCap(h),
     };
@@ -308,24 +308,21 @@ export function playerView(player, now) {
     id: player.id,
     name: player.name,
     gold: player.gold,
-    bestWave: player.bestWave,
     teamSlots: player.teamSlots,
     nextSlot: nextTeamSlot(player.teamSlots),
     slotUnlocks: TEAM_SLOT_UNLOCKS,
-    checkpoints: unlockedCheckpoints(player.bestWave),
-    latestCheckpoint: unlockedCheckpoints(player.bestWave).at(-1),
-    cycles: unlockedCycles(player.bestWave),
-    wavesPerMap: WAVES_PER_MAP,
+    map: player.map,
+    cleared: player.cleared,
+    nightmareOpen: MAPS.map((_, i) => nightmareOpen(player, i)),
     heroes,
-    items: player.items,
+    items: player.items.map((i) => ({ ...i, nft: isNftRarity(i.rarity) })),
     bag: { used: player.items.length, max: player.bagSlots },
     team: player.team,
     teamPending: Boolean(player.run) && (runUids.length !== player.team.length || runUids.some((u, i) => player.team[i] !== u)),
     pity: player.pity,
-    auto: player.auto,
-    speed: player.speed,
     run: player.run ? runView(player.run, now) : null,
-    lastDefeat: player.lastDefeat,
+    lastSummary: player.lastSummary,
+    stats: player.stats,
     settings: player.settings,
     serverTime: now,
   };

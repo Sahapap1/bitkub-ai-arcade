@@ -13,7 +13,7 @@ export const CLASS_INFO = Object.freeze({
     skill: { id: 'fireball', cd: 8, name: 'Fireball', text: 'ระเบิดใส่ศัตรูทุกตัว 140% ATK' } },
   healer: { label: 'Healer', row: 'back', mult: { hp: 0.85, atk: 0.8, def: 0.8, spd: 0.95 }, crit: 5, critDmg: 150,
     skill: { id: 'heal', cd: 7, name: 'Radiance', text: 'ฟื้น HP เพื่อนที่เลือดน้อยสุด 250% ATK และทุกคน 60%' } },
-  assassin: { label: 'Assassin', row: 'front', mult: { hp: 0.8, atk: 1.25, def: 0.7, spd: 1.3 }, crit: 20, critDmg: 180,
+  assassin: { label: 'Assassin', row: 'front', mult: { hp: 0.8, atk: 1.25, def: 0.7, spd: 1.3 }, crit: 20, critDmg: 180, eva: 5,
     skill: { id: 'backstab', cd: 6, name: 'Backstab', text: 'แทงศัตรูที่ HP น้อยสุด 280% ATK' } },
 });
 

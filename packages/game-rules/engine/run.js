@@ -1,45 +1,41 @@
-import { TICK_MS, WAVE_TRANSITION_TICKS, REGEN } from '@pwd/shared/constants';
+import { TICK_MS, WAVE_TRANSITION_TICKS, REGEN, GAME_SPEED, BOSS_STAGE } from '@pwd/shared/constants';
 import { simulateWave, resurrectionCharges } from './combat.js';
-import { waveInfo } from '../systems/waves.js';
-import { waveRewards, emptyLoot, addLoot } from '../systems/rewards.js';
-import { isBuffWave, rollBuffChoices, modsForWave, heldBuffs, autoPickBuff } from '../systems/buffs.js';
+import { stageInfo } from '../systems/waves.js';
+import { stageRewards, emptyLoot, addLoot } from '../systems/rewards.js';
 
 /**
- * One Run of the Endless Wave (GDD 4.3): from the start wave until our whole team falls.
- * The server owns it and simulates lazily (only as far as real time has reached);
- * the browser re-simulates the current wave from `startState` to animate it.
- * There is no idle time cap (GDD 5.3) and no wave time limit (GDD 4.1).
+ * One Run (GDD v5.0 4.1): Stage 1 → 10 of one map, in Normal or Nightmare. It ends when the Map Boss of
+ * Stage 10 falls ('cleared') or our whole team falls ('wiped'); the player then starts Stage 1 again at once.
+ * The server owns it and simulates lazily (only as far as real time has reached); the browser re-simulates
+ * the current stage from `startState` to animate it. Speed is locked at 1.5x (GAME_SPEED); the timing runs
+ * at 0 while paused (the page was closed).
  *
- * team: [{ uid, heroId, class, row, level, plus, stats }]   locked at the start (GDD 4.3)
+ * team: [{ uid, heroId, class, row, level, plus, stats }]   locked at the start of the Run
  */
-export function createRun({ id, team, startWave, seed, now, speed = 1, bestAtStart = 0, auto = false }) {
+export function createRun({ id, team, mapIndex = 0, nightmare = false, seed, now }) {
   return {
     id,
     seed,
-    startWave,
+    mapIndex,
+    nightmare: Boolean(nightmare),
     team,
-    bestAtStart,
-    timing: { startedAt: now, segments: [{ at: now, speed }] },
-    speed, // chosen speed; the timing runs at 0 while paused (GDD v4.1: no offline play)
-    paused: null, // { at, wave } while the tab is away
-    auto, // AUTO on → buff choices are picked by the Balance rule (GDD v4.0 4.5)
-    autoPicks: [], // { wave, buffId } picked by AUTO, for the "AUTO เลือก" toast
-    buffs: [], // { id, fromWave, until? } — picked Run Buffs (GDD 4.8)
-    offer: null, // { wave, choices: [buffId] } — the open buff choice, if any
-    waves: [], // { wave, startTick, ticks, cleared, loot?, startState, revive, reviveUsed }
-    cursor: { wave: startWave, tick: 0, state: team.map((h) => ({ hp: h.stats.hp, res: resurrectionCharges(h), died: 0 })), reviveUsed: false },
-    credited: startWave - 1, // last wave whose loot is already in the player's account
-    totals: emptyLoot(), // everything credited during this Run (for the defeat screen)
-    ended: false, // the simulation has reached the wave where the team falls
+    timing: { startedAt: now, segments: [{ at: now, speed: GAME_SPEED }] },
+    paused: null, // { at, stage } while the page is closed
+    waves: [], // { wave, startTick, ticks, cleared, loot?, startState } — `wave` = stage number 1..10
+    cursor: { wave: 1, tick: 0, state: team.map((h) => ({ hp: h.stats.hp, res: resurrectionCharges(h), died: 0 })) },
+    credited: 0, // last stage whose loot is already in the player's account
+    totals: emptyLoot(), // everything credited during this Run (for the farm summary)
+    ended: false, // the simulation has reached the end of the Run
+    endReason: null, // 'cleared' (Stage 10 boss down) | 'wiped'
     endTick: null,
     endWave: null,
   };
 }
 
-/** HP recovery after clearing a wave (GDD 4.3), plus the regen buff. The fallen stay down (v4.0: no Map Boss revive). */
-export function applyRegen(team, state, wave, regenBonus = 0) {
-  const info = waveInfo(wave);
-  const rate = (info.isMapBoss ? REGEN.mapBoss : info.isMiniBoss ? REGEN.miniBoss : REGEN.wave) + regenBonus / 100;
+/** HP recovery after clearing a stage (GDD v5.0 4.3): +5%, Mini-Boss +15%. The fallen stay down. */
+export function applyRegen(team, state, ctx, stage) {
+  const info = stageInfo(ctx, stage);
+  const rate = info.isMiniBoss ? REGEN.miniBoss : REGEN.stage;
   return state.map((s, i) => {
     const max = team[i].stats.hp;
     if (s.hp <= 0) return { ...s, hp: 0 };
@@ -47,49 +43,31 @@ export function applyRegen(team, state, wave, regenBonus = 0) {
   });
 }
 
-/** Inputs for simulating `wave` from a cursor: buff totals and the one-time revive. */
-export function waveInputs(run, cursor) {
-  const mods = modsForWave(run.buffs, cursor.wave);
-  return { mods, revive: mods.revive > 0 && !cursor.reviveUsed ? mods.revive : 0 };
-}
-
-/** Simulates one wave from a cursor; returns the wave summary and the next cursor (or null when the team fell). */
+/** Simulates one stage from a cursor; returns the summary and the next cursor (null when the Run ends). */
 export function stepWave(run, cursor, record = false) {
-  const { mods, revive } = waveInputs(run, cursor);
-  const sim = simulateWave({ team: run.team, teamState: cursor.state, wave: cursor.wave, seed: run.seed, mods, revive, record });
-  const reviveUsed = cursor.reviveUsed || (revive > 0 && sim.revive === 0);
-  const summary = { wave: cursor.wave, startTick: cursor.tick, ticks: sim.ticks, cleared: sim.cleared, startState: cursor.state, reviveUsed: cursor.reviveUsed };
+  const sim = simulateWave({ team: run.team, teamState: cursor.state, ctx: run, stage: cursor.wave, seed: run.seed, record });
+  const summary = { wave: cursor.wave, startTick: cursor.tick, ticks: sim.ticks, cleared: sim.cleared, startState: cursor.state };
   if (!sim.cleared) return { summary, sim, next: null };
-  summary.loot = waveRewards({ wave: cursor.wave, seed: run.seed, mods });
+  summary.loot = stageRewards({ ctx: run, stage: cursor.wave, seed: run.seed });
+  if (cursor.wave >= BOSS_STAGE) return { summary, sim, next: null };
   const next = {
     wave: cursor.wave + 1,
     tick: cursor.tick + sim.ticks + WAVE_TRANSITION_TICKS,
-    state: applyRegen(run.team, sim.teamState, cursor.wave, mods.regen),
-    reviveUsed,
+    state: applyRegen(run.team, sim.teamState, run, cursor.wave),
   };
   return { summary, sim, next };
 }
 
-/** Simulates forward until the wave that contains `untilTick` is known. Mutates `run`. */
+/** Simulates forward until the stage that contains `untilTick` is known. Mutates `run`. */
 export function advanceRun(run, untilTick) {
   while (!run.ended && run.cursor.tick <= untilTick) {
-    const { wave } = run.cursor;
-    // A buff choice opens when wave 12, 24, ... starts; an unanswered older one is skipped (❓ GDD 4.8).
-    if (isBuffWave(wave) && run.offer?.wave !== wave && !run.autoPicks.some((p) => p.wave === wave)) {
-      run.offer = { wave, choices: rollBuffChoices(run.seed, wave, heldBuffs(run.buffs).map((b) => b.id)) };
-      // AUTO on: no window, the Balance rule picks at once (GDD v4.0 4.5).
-      if (run.auto) {
-        const pick = autoPickBuff(run, wave);
-        if (pick) run.autoPicks.push({ wave, buffId: pick });
-        run.autoPicks = run.autoPicks.slice(-3);
-      }
-    }
     const { summary, next } = stepWave(run, run.cursor);
     run.waves.push(summary);
     if (next) {
       run.cursor = next;
     } else {
       run.ended = true;
+      run.endReason = summary.cleared ? 'cleared' : 'wiped';
       run.endTick = summary.startTick + summary.ticks;
       run.endWave = summary.wave;
     }
@@ -98,7 +76,7 @@ export function advanceRun(run, untilTick) {
 }
 
 /**
- * Loot of waves that finished by `tick` and were not credited yet (GDD 4.11: into the Bag at once).
+ * Loot of stages that finished by `tick` and were not credited yet (into the account at once).
  * Marks them credited and drops old summaries. Returns { loot, lastCleared }.
  */
 export function takeFinishedLoot(run, tick) {
@@ -111,12 +89,11 @@ export function takeFinishedLoot(run, tick) {
     lastCleared = w.wave;
   }
   addLoot(run.totals, loot);
-  // Keep the last few waves for playback; credited ones before that are no longer needed.
   while (run.waves.length > 3 && run.waves[0].wave <= run.credited) run.waves.shift();
   return { loot, lastCleared };
 }
 
-/** Real time -> simulation ticks, honouring speed changes. */
+/** Real time -> simulation ticks, honouring pauses. */
 export function runTickAt(run, now) {
   const { segments } = run.timing;
   let ticks = 0;
@@ -127,7 +104,7 @@ export function runTickAt(run, now) {
   return Math.floor(ticks);
 }
 
-/** Simulation tick -> real time (inverse of runTickAt). */
+/** Simulation tick -> real time (inverse of runTickAt). Infinity if the Run is paused before it. */
 export function timeAtTick(run, tick) {
   const { segments } = run.timing;
   let ticks = 0;
@@ -141,8 +118,6 @@ export function timeAtTick(run, tick) {
   return segments.at(-1).at;
 }
 
-export const currentSpeed = (run) => run.speed ?? run.timing.segments[run.timing.segments.length - 1].speed;
-
 function pushSegment(run, at, speed) {
   const last = run.timing.segments.at(-1);
   if (last.speed === speed) return;
@@ -150,30 +125,24 @@ function pushSegment(run, at, speed) {
   run.timing.segments.push({ at, speed });
 }
 
-export function setRunSpeed(run, speed, now) {
-  run.speed = speed;
-  if (!run.paused) pushSegment(run, now, speed);
-  return run;
-}
-
-/** Freezes the Run at `at` (tab hidden / heartbeat lost, GDD v4.1 9). Buffs and HP stay as they are. */
+/** Freezes the Run at `at` (page closed / heartbeat lost). HP and the stage stay as they are. */
 export function pauseRun(run, at) {
   if (run.paused) return run;
   const when = Math.max(at, run.timing.segments.at(-1).at);
   pushSegment(run, when, 0);
-  run.paused = { at: when, wave: currentWave(run, runTickAt(run, when))?.wave ?? run.cursor.wave };
+  run.paused = { at: when, stage: currentWave(run, runTickAt(run, when))?.wave ?? run.cursor.wave };
   return run;
 }
 
-/** [▶ เล่นต่อ]: the Run goes on from the same tick of the same wave. */
+/** Back on the page: the Run goes on from the same tick of the same stage. */
 export function resumeRun(run, now) {
   if (!run.paused) return run;
   run.paused = null;
-  pushSegment(run, now, currentSpeed(run));
+  pushSegment(run, now, GAME_SPEED);
   return run;
 }
 
-/** The wave on screen at `tick` (the latest one that has started). */
+/** The stage on screen at `tick` (the latest one that has started). */
 export function currentWave(run, tick) {
   let current = run.waves[0] ?? null;
   for (const w of run.waves) if (w.startTick <= tick) current = w;

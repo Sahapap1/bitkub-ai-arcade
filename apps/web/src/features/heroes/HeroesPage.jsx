@@ -1,22 +1,23 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { RARITIES, RARITY_COLOR, RARITY_LABEL, CLASSES, ITEM_SLOTS } from '@pwd/shared/constants';
-import { HERO_CATALOG, CLASS_INFO, getHeroDef, itemName, itemIcon, itemStats, heroStats, SLOT_LABEL } from '@pwd/game-rules';
+import { HERO_CATALOG, CLASS_INFO, getHeroDef, itemName, itemIcon, itemStats, heroStats, SLOT_LABEL, SLOT_ICON } from '@pwd/game-rules';
 import { usePlayer } from '../../state/PlayerContext.jsx';
 import { api } from '../../services/api.js';
 import { Button, Panel, HeroPortrait, RarityTag, Bar, PixelIcon } from '../../components/ui.jsx';
 import { heroImage } from '../../game/sprites/pixelArt.js';
-import GearPanel from './GearPanel.jsx';
+import GearPanel, { statText } from './GearPanel.jsx';
 
 const shortGold = (n) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : `${Math.round(n / 1000)}K`);
 
-const STAT_LABEL = [['hp', 'HP'], ['atk', 'ATK'], ['def', 'DEF'], ['spd', 'SPD'], ['crit', 'CRIT %'], ['critDmg', 'CRIT DMG %']];
+// All 8 stats (UI v5.0 4).
+const STAT_LABEL = [['hp', 'HP'], ['atk', 'ATK'], ['def', 'DEF'], ['spd', 'SPD'], ['crit', 'CRIT %'], ['critDmg', 'CRIT DMG %'], ['critRes', 'CRIT RES %'], ['eva', 'EVA %']];
 const SORTS = {
   rarity: (a, b) => RARITIES.indexOf(getHeroDef(b.heroId).rarity) - RARITIES.indexOf(getHeroDef(a.heroId).rarity) || b.power - a.power,
   power: (a, b) => b.power - a.power,
   level: (a, b) => b.level - a.level || b.plus - a.plus,
 };
 
-/** Hero details (UI 5.2): bonus from +N and items in green; gear slots open the Gear panel (UI 5.3). */
+/** Hero details (UI v5.0 4): 8 stats (bonus from +N and items in green); 5 gear slots open the Gear panel. */
 export function HeroDetail({ hero, player, onGear, children }) {
   const def = getHeroDef(hero.heroId);
   const cls = CLASS_INFO[def.class];
@@ -30,26 +31,29 @@ export function HeroDetail({ hero, player, onGear, children }) {
         </div>
         <div className="flex flex-col gap-1 min-w-0">
           <div className="font-pixel text-lg leading-tight text-white">{def.name}{hero.plus > 0 && <span className="text-amber-300"> +{hero.plus}</span>}</div>
-          <div className="flex gap-1.5 flex-wrap items-center"><RarityTag rarity={def.rarity} /><span className="font-pixel text-[10px] px-1.5 py-0.5 bg-cyan-500 text-cyan-950">NFT</span><span className="font-pixel text-[10px] text-slate-300">{cls.label} · {cls.row === 'front' ? 'แถวหน้า' : 'แถวหลัง'}</span></div>
+          <div className="flex gap-1.5 flex-wrap items-center"><RarityTag rarity={def.rarity} />{hero.nft && <span className="font-pixel text-[10px] px-1.5 py-0.5 bg-cyan-500 text-cyan-950">NFT</span>}<span className="font-pixel text-[10px] text-slate-300">{cls.label} · {cls.row === 'front' ? 'แถวหน้า' : 'แถวหลัง'}</span></div>
           <div className="text-xs text-slate-300">Lv <span className="font-pixel">{hero.level}</span>/{hero.levelCap}</div>
           <Bar value={hero.exp} max={hero.expToNext} color="#60a5fa" className="w-40" />
           <div className="text-xs text-slate-400">Power <span className="font-pixel text-amber-300">{hero.power}</span></div>
         </div>
       </div>
-      <div className="grid grid-cols-3 gap-x-3 gap-y-1 text-xs">
+      <div className="grid grid-cols-2 gap-x-3 gap-y-1 text-xs">
         {STAT_LABEL.map(([k, label]) => {
           const bonus = hero.stats[k] - base[k];
           return <div key={k} className="flex justify-between bg-black/30 px-2 py-1"><span className="text-slate-400">{label}</span><span className="font-pixel">{hero.stats[k]}{bonus > 0 && <span className="text-emerald-400 text-[9px]"> +{bonus}</span>}</span></div>;
         })}
       </div>
       <div className="text-xs bg-black/30 p-2"><span className="font-pixel text-violet-300">SKILL · {cls.skill.name}</span> <span className="text-slate-500">(Cooldown {cls.skill.cd}s)</span><div className="text-slate-300 mt-0.5">{cls.skill.text}</div></div>
-      <div className="grid grid-cols-2 gap-2">
+      <div className="grid grid-cols-5 gap-1.5">
         {ITEM_SLOTS.map((slot) => {
           const it = hero.equip[slot] && items.get(hero.equip[slot]);
           return (
-            <button type="button" key={slot} onClick={() => onGear?.(slot)} className="text-left bg-black/30 border-2 border-line hover:border-sky-400 p-1.5 text-[11px] min-h-12" title={it ? Object.entries(itemStats(it)).map(([k, v]) => `${k}+${v}`).join(' ') : 'กดเพื่อเปลี่ยน Gear'}>
-              <div className="text-slate-500 font-pixel text-[9px]">{SLOT_LABEL[slot]}</div>
-              {it ? <div style={{ color: RARITY_COLOR[it.rarity] }}>{itemIcon(it)} {itemName(it)}{it.plus ? ` +${it.plus}` : ''}</div> : <div className="text-slate-600">— ว่าง —</div>}
+            <button type="button" key={slot} onClick={() => onGear?.(slot)}
+              className="hov flex flex-col items-center justify-center gap-0.5 bg-black/30 border-2 hover:border-sky-400 p-1 h-14"
+              style={{ borderColor: it ? RARITY_COLOR[it.rarity] : undefined }}
+              title={it ? `${itemName(it)}${it.plus ? ` +${it.plus}` : ''}\n${statText(itemStats(it))}` : `${SLOT_LABEL[slot]} — ว่าง (กดเพื่อใส่)`}>
+              <span className={`text-lg ${it ? '' : 'opacity-30'}`}>{it ? itemIcon(it) : SLOT_ICON[slot]}</span>
+              <span className="font-pixel text-[8px] text-slate-400">{it ? `+${it.plus}` : SLOT_LABEL[slot]}</span>
             </button>
           );
         })}
@@ -180,8 +184,10 @@ export default function HeroesWindow({ arg, open }) {
                   <Button color={sel.inTeam ? 'red' : 'green'} className="flex-1" onClick={() => toggleTeam(sel)} disabled={sel.inTeam && player.team.length === 1}>
                     {sel.inTeam ? 'ถอดจากทีม' : 'ใส่ทีม'}
                   </Button>
-                  <Button color="gold" className="flex-1" disabled={sel.locked} onClick={() => open('market', { tab: 'trade', uid: sel.uid })} title={sel.locked ? 'ถอดออกจากทีมก่อนจึงขายได้' : ''}>ขาย</Button>
+                  <Button color="gold" className="flex-1" disabled={sel.locked || !sel.nft} onClick={() => open('market', { tab: 'heroes', uid: sel.uid })}
+                    title={!sel.nft ? 'ขายได้เฉพาะระดับ Epic ขึ้นไป' : sel.locked ? 'ถอดออกจากทีมก่อนจึงขายได้' : ''}>ขาย</Button>
                 </div>
+                {!sel.nft && <p className="text-[11px] text-slate-400">ขายได้เฉพาะระดับ Epic ขึ้นไป</p>}
                 {sel.locked && <p className="text-[11px] text-orange-300">⚔ อยู่ในทีม — ขาย / ใช้เป็นตัวซ้ำตีบวกไม่ได้จนกว่าจะถอดออกจากทีม</p>}
               </HeroDetail>
             )}
@@ -194,7 +200,7 @@ export default function HeroesWindow({ arg, open }) {
       <div className="bg-black/60 border-t-3 border-line px-3 py-2">
         <div className="flex items-center mb-1.5">
           <span className="font-pixel text-xs text-slate-300">จัดทีม ({player.team.length}/{player.teamSlots})</span>
-          <span className={`ml-auto text-[11px] ${player.teamPending ? 'text-amber-300' : 'text-slate-400'}`}>ⓘ มีผล Run ถัดไป{player.teamPending && ' (มีทีมรอเปลี่ยน ⏳)'}</span>
+          <span className={`ml-auto text-[11px] ${player.teamPending ? 'text-amber-300' : 'text-slate-400'}`}>ⓘ มีผลเมื่อเริ่ม Stage 1 ใหม่ หรือสลับแมพ{player.teamPending && ' (มีทีมรอเปลี่ยน ⏳)'}</span>
         </div>
         <div className="flex gap-1.5 overflow-x-auto scroll-thin">
           {Array.from({ length: 8 }, (_, i) => {
@@ -220,9 +226,8 @@ export default function HeroesWindow({ arg, open }) {
             if (i < player.teamSlots) return <div key={i} className="w-[110px] h-[130px] shrink-0 border-2 border-dashed border-slate-500 bg-black/30 flex items-center justify-center text-[11px] text-slate-500">ว่าง</div>;
             const unlock = player.slotUnlocks.find((u) => u.slots === i + 1);
             return (
-              <button type="button" key={i} onClick={() => open('blacksmith', { tab: 'slots' })} className="w-[110px] h-[130px] shrink-0 border-2 border-dashed border-slate-700 bg-black/50 flex flex-col items-center justify-center gap-1 hover:border-amber-300" title={`ช่อง ${i + 1}: Best Wave ${unlock?.wave} + ${unlock?.cost.toLocaleString()} Gold (Blacksmith > ขยายช่องทีม)`}>
+              <button type="button" key={i} onClick={() => open('blacksmith', { tab: 'slots' })} className="w-[110px] h-[130px] shrink-0 border-2 border-dashed border-slate-700 bg-black/50 flex flex-col items-center justify-center gap-1 hover:border-amber-300" title={`ช่อง ${i + 1}: ${unlock?.cost.toLocaleString()} Gold (Blacksmith > ขยายช่องทีม)`}>
                 <span className="flex items-center gap-1"><PixelIcon name="lock" size={14} /><span className="font-pixel text-xs text-slate-300">{i + 1}</span></span>
-                <span className="text-[10px] font-pixel text-slate-400">W{unlock?.wave}</span>
                 <span className="text-[10px] font-pixel text-amber-300">{shortGold(unlock?.cost ?? 0)}</span>
               </button>
             );

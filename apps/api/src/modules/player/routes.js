@@ -11,7 +11,7 @@ router.use(requireAuth);
 
 /**
  * Every request first brings the player up to "now": the Run is simulated, finished waves'
- * Gold / items / EXP go into the account (GDD 4.11) and AUTO restarts after a wipe (GDD 4.3).
+ * Gold / items / EXP go into the account and, after Stage 10 or a wipe, Stage 1 starts again (GDD v5.0 4.1).
  */
 const reply = (res, fn) => withPlayer(res.req.playerId, (player) => {
   const now = Date.now();

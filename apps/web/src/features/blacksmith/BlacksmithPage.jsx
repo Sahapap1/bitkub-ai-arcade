@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useState } from 'react';
 import { RARITIES, RARITY_COLOR, RARITY_LABEL, ENHANCE_SUCCESS, MAX_PLUS, heroEnhanceGold, itemEnhanceGold, ITEM_SLOTS } from '@pwd/shared/constants';
-import { getHeroDef, itemName, itemIcon, itemStats, heroStats, SLOT_LABEL } from '@pwd/game-rules';
+import { getHeroDef, itemName, itemIcon, itemStats, heroStats, SLOT_LABEL, SLOT_ICON } from '@pwd/game-rules';
 import { usePlayer } from '../../state/PlayerContext.jsx';
 import { api } from '../../services/api.js';
 import { Button, Panel, HeroPortrait, Currency, Confirm, PixelIcon } from '../../components/ui.jsx';
 
 const TABS = [['hero', 'ตีบวกฮีโร่'], ['item', 'ตีบวกไอเทม'], ['slots', 'ขยายช่องทีม']];
 const pct = (p) => `${Math.round((ENHANCE_SUCCESS[p] ?? 0) * 100)}%`;
-const statText = (s) => Object.entries(s).map(([k, v]) => `${k.toUpperCase()} +${v}`).join(' · ');
+import { statText } from '../heroes/GearPanel.jsx';
 const rank = (r) => RARITIES.indexOf(r);
 
 /** Big SUCCESS / FAIL feedback (UI 8.4). */
@@ -114,7 +114,7 @@ function ItemEnhance({ player, act, initialUid, setOutcome }) {
     <div className="flex gap-3 h-full min-h-0">
       <Panel className="flex-1 p-2 flex flex-col min-h-0">
         <div className="flex gap-1 mb-2">
-          {ITEM_SLOTS.map((s) => <Button key={s} size="sm" color={slot === s ? 'brick' : 'dark'} onClick={() => { setSlot(s); setUid(null); }}>{SLOT_LABEL[s]}</Button>)}
+          {ITEM_SLOTS.map((s) => <Button key={s} size="sm" color={slot === s ? 'brick' : 'dark'} onClick={() => { setSlot(s); setUid(null); }}>{SLOT_ICON[s]} {SLOT_LABEL[s]}</Button>)}
         </div>
         <div className="flex-1 overflow-auto scroll-thin grid grid-cols-2 lg:grid-cols-3 gap-1.5 content-start">
           {items.map((it) => (
@@ -146,11 +146,10 @@ function ItemEnhance({ player, act, initialUid, setOutcome }) {
   );
 }
 
-/** Expand team slots (UI 8.3, v3.1/v3.3): Best Wave + Gold, one slot at a time, confirm before paying. */
+/** Expand team slots (UI v5.0 8): Gold only, one slot at a time, confirm before paying. */
 function TeamSlots({ player, act, open, setOutcome }) {
   const [confirm, setConfirm] = useState(false);
   const next = player.nextSlot;
-  const waveOk = next && player.bestWave >= next.wave;
   const goldOk = next && player.gold >= next.cost;
   const buy = async () => {
     setConfirm(false);
@@ -161,14 +160,13 @@ function TeamSlots({ player, act, open, setOutcome }) {
     <div className="h-full flex flex-col items-center gap-4 p-2 overflow-auto scroll-thin">
       <div className="flex gap-6 text-sm">
         <span>ช่องทีมปัจจุบัน: <span className="font-pixel text-amber-300">{player.teamSlots} / 8</span></span>
-        <span>Best Wave: <span className="font-pixel text-amber-300">{player.bestWave}</span></span>
       </div>
       <div className="flex gap-2">
         {player.slotUnlocks.map((u) => {
           const have = u.slots <= player.teamSlots;
           const isNext = next?.slots === u.slots;
           return (
-            <div key={u.slots} title={have ? 'มีแล้ว' : `Best Wave ${u.wave} · ${u.cost.toLocaleString()} Gold`}
+            <div key={u.slots} title={have ? 'มีแล้ว' : `${u.cost.toLocaleString()} Gold`}
               className={`w-16 h-16 border-3 flex flex-col items-center justify-center font-pixel text-sm ${have ? 'bg-emerald-700/60 border-emerald-400' : isNext ? 'bg-amber-500/20 border-amber-300 animate-pulse' : 'bg-black/50 border-slate-700 text-slate-500'}`}>
               {have ? '✅' : isNext ? '' : <PixelIcon name="lock" size={14} />}<span>{u.slots}</span>
             </div>
@@ -178,12 +176,10 @@ function TeamSlots({ player, act, open, setOutcome }) {
       {next ? (
         <Panel className="w-full max-w-md p-4 flex flex-col gap-2">
           <div className="font-pixel text-lg text-amber-300">ช่องที่ {next.slots}</div>
-          <div className="flex justify-between text-sm"><span>{waveOk ? '✅' : '❌'} Best Wave ถึง {next.wave}</span><span className="text-slate-400">(ตอนนี้ {player.bestWave})</span></div>
           <div className="flex justify-between text-sm"><span>{goldOk ? '✅' : '❌'} <Currency icon="gold" value={next.cost} className="text-amber-300" /></span><span className="text-slate-400">(มี {player.gold.toLocaleString()})</span></div>
-          <Button color="brick" size="lg" disabled={!waveOk || !goldOk} onClick={() => setConfirm(true)}>🔨 ปลดล็อกช่องที่ {next.slots}</Button>
-          {!waveOk && <p className="text-xs text-rose-300 text-center">ต้องถึง Wave {next.wave}</p>}
-          {waveOk && !goldOk && <Button size="sm" color="gold" onClick={() => open('market', { tab: 'topup' })}>Gold ไม่พอ — เติม Gold</Button>}
-          <p className="text-[11px] text-slate-400">ซื้อแล้วช่องใหม่ปลดล็อกทันที · ใส่ฮีโร่ได้เลย มีผลใน Run ถัดไป</p>
+          <Button color="brick" size="lg" disabled={!goldOk} onClick={() => setConfirm(true)}>🔨 ปลดล็อกช่องที่ {next.slots}</Button>
+          {!goldOk && <Button size="sm" color="gold" onClick={() => open('market', { tab: 'topup' })}>Gold ไม่พอ — เติม Gold</Button>}
+          <p className="text-[11px] text-slate-400">ใช้ Gold อย่างเดียว · ซื้อแล้วช่องใหม่ปลดล็อกทันที · ใส่ฮีโร่ได้เลย มีผลเมื่อเริ่ม Stage 1 ใหม่</p>
         </Panel>
       ) : <p className="text-emerald-300 font-pixel">ช่องทีมครบ 8 ช่องแล้ว</p>}
       <Confirm open={confirm} title={`ปลดล็อกช่องทีมที่ ${next?.slots}?`} okLabel="จ่ายและปลดล็อก" okColor="brick" onOk={buy} onCancel={() => setConfirm(false)}>

@@ -1,10 +1,11 @@
-import { ENRAGE_AFTER_TICKS, ENRAGE_STEP, SKILL_FIRST_CAST, TICK_MS, RESURRECTION, RESURRECT_CAST_TICKS } from '@pwd/shared/constants';
+import {
+  ENRAGE_AFTER_TICKS, ENRAGE_STEP, SKILL_FIRST_CAST, TICK_MS, RESURRECTION, RESURRECT_CAST_TICKS, EVA_CAP, CRIT_RES_CAP,
+} from '@pwd/shared/constants';
 import { createRng, hashSeed, randInt } from '@pwd/shared/utils';
 import { CLASS_INFO, getHeroDef } from '../data/heroes.js';
-import { buildWave } from '../systems/waves.js';
+import { buildStage } from '../systems/waves.js';
 
 const interval = (spd) => Math.max(3, Math.round(800 / spd));
-const NO_MODS = { atkPct: 0, defPct: 0, spdPct: 0, crit: 0, lifesteal: 0, frontReduce: 0, cdReduce: 0 };
 // Safety net only: enrage makes every wave end long before this.
 const HARD_CAP_TICKS = 20000;
 
@@ -39,45 +40,40 @@ export function resurrectionCharges(member) {
 
 export const isRangedMonster = (m) => RANGED_SHAPES.has(m.shape) && m.kind === 'normal';
 
-/** Skill cooldown in ticks for a class, after the cooldown buff (GDD 4.5 / 4.8). */
-export const skillCdTicks = (cls, cdReduce = 0) => Math.max(10, Math.round(CLASS_INFO[cls].skill.cd * (1000 / TICK_MS) * (1 - cdReduce / 100)));
+/** Skill cooldown in ticks for a class (GDD 5.4). */
+export const skillCdTicks = (cls) => Math.max(10, Math.round(CLASS_INFO[cls].skill.cd * (1000 / TICK_MS)));
 
 function makeUnit(side, idx, base, extra) {
   return {
     side, idx, key: `${side === 'hero' ? 'h' : 'm'}${idx}`,
     maxHp: base.maxHp ?? base.hp, hp: base.hp, atk: base.atk, def: base.def, spd: base.spd,
-    crit: base.crit, critDmg: base.critDmg, cd: 0, actions: 0, skillCd: 0, skillTimer: 0,
+    crit: base.crit, critDmg: base.critDmg, critRes: base.critRes ?? 0, eva: base.eva ?? 0, cd: 0, actions: 0, skillCd: 0, skillTimer: 0,
     defMul: 1, buffUntil: 0, ...extra,
   };
 }
 
 /**
- * Auto-battle for one wave. Pure and deterministic for (seed, wave, team, teamState, mods, revive),
+ * Auto-battle for one stage. Pure and deterministic for (seed, ctx, stage, team, teamState),
  * which is how the server and the browser agree on every hit (GDD 9: Battle Log + Seed).
- * There is no time limit (GDD 4.1): the wave ends when one side is wiped out.
+ * There is no time limit: the stage ends when one side is wiped out.
  *
- * team:      [{ uid, class, row, stats }]   stats locked when the Run started (GDD 4.3)
- * teamState: [{ hp, res?, died? }]          hp carried between waves; 0 = dead · res = Resurrection charges left
+ * team:      [{ uid, heroId, class, row, stats }]   stats locked when the Run started (GDD 4.1)
+ * teamState: [{ hp, res?, died? }]          hp carried between stages; 0 = dead · res = Resurrection charges left
  *                                            · died = order of death (latest = highest), for the Resurrection target
- * mods:      Run Buff totals (buffMods)      our side only (GDD 4.8)
- * revive:    % HP for the first hero that falls (buff), 0 if none left
- * returns    { cleared, ticks, teamState, revive, monsters, events?, tracks? }
+ * ctx:       { mapIndex, nightmare }         the Run's map and mode
+ * returns    { cleared, ticks, teamState, monsters, events?, tracks? }
  *            tracks: per unit [[tick, x], ...] — x moves linearly between points (for the scene)
  */
-export function simulateWave({ team, teamState, wave, seed, mods = NO_MODS, revive = 0, record = false }) {
-  const rng = createRng(hashSeed(seed, wave, 13));
-  const monsterDefs = buildWave(wave, seed);
+export function simulateWave({ team, teamState, ctx, stage, seed, record = false }) {
+  const rng = createRng(hashSeed(seed, stage, 13));
+  const monsterDefs = buildStage(ctx, stage, seed);
   const heroes = team.map((h, i) => makeUnit('hero', i, {
     ...h.stats,
     maxHp: h.stats.hp,
     hp: teamState[i].hp,
-    atk: Math.round(h.stats.atk * (1 + mods.atkPct / 100)),
-    def: Math.round(h.stats.def * (1 + mods.defPct / 100)),
-    spd: Math.round(h.stats.spd * (1 + mods.spdPct / 100)),
-    crit: h.stats.crit + mods.crit,
   }, { cls: h.class, row: h.row, res: teamState[i].res ?? 0, died: teamState[i].died ?? 0, rarity: h.heroId ? getHeroDef(h.heroId).rarity : 'common' }));
   let deathSeq = Math.max(0, ...heroes.map((u) => u.died));
-  heroes.forEach((u) => { u.skillCd = skillCdTicks(u.cls, mods.cdReduce); u.skillTimer = Math.round(u.skillCd * SKILL_FIRST_CAST); });
+  heroes.forEach((u) => { u.skillCd = skillCdTicks(u.cls); u.skillTimer = Math.round(u.skillCd * SKILL_FIRST_CAST); });
   const monsters = monsterDefs.map((m, i) => makeUnit('monster', i, m, { kind: m.kind, nightmare: m.nightmare, ranged: isRangedMonster(m) }));
   heroHomeX(team).forEach((x, i) => { heroes[i].x = x; heroes[i].ranged = RANGED_CLASSES.has(heroes[i].cls); });
   monsterHomeX(monsterDefs).forEach((x, i) => { monsters[i].x = x; });
@@ -86,28 +82,24 @@ export function simulateWave({ team, teamState, wave, seed, mods = NO_MODS, revi
   units.forEach((u) => { u.cd = randInt(rng, 1, interval(u.spd)); });
   const events = record ? [] : null;
   const alive = (list) => list.filter((u) => u.hp > 0);
-  let reviveLeft = revive;
+
 
   let t = 0;
   const enrage = () => (t > ENRAGE_AFTER_TICKS ? 1 + ENRAGE_STEP * Math.ceil((t - ENRAGE_AFTER_TICKS) / 100) : 1);
   const hit = (src, tgt, mult, hits, critBonus = 0) => {
+    // EVA: a dodged hit does nothing (v5.0). CRIT RES lowers the attacker's crit chance.
+    if (rng() * 100 < Math.min(EVA_CAP, tgt.eva)) {
+      hits.push({ tgt: tgt.key, amount: 0, miss: true, hp: tgt.hp });
+      return 0;
+    }
     const defMul = tgt.buffUntil >= t ? tgt.defMul : 1;
     let dmg = (src.atk * mult * 100) / (100 + tgt.def * defMul);
-    const crit = rng() * 100 < src.crit + critBonus;
+    const crit = rng() * 100 < src.crit + critBonus - Math.min(CRIT_RES_CAP, tgt.critRes);
     if (crit) dmg *= src.critDmg / 100;
-    if (tgt.side === 'hero' && tgt.row === 'front') dmg *= 1 - mods.frontReduce / 100;
     dmg = Math.max(1, Math.round(dmg * (0.9 + rng() * 0.2) * enrage()));
     tgt.hp = Math.max(0, tgt.hp - dmg);
-    const entry = { tgt: tgt.key, amount: dmg, crit, hp: tgt.hp };
-    hits.push(entry);
-    if (tgt.hp <= 0 && tgt.side === 'hero' && reviveLeft > 0) {
-      tgt.hp = Math.round(tgt.maxHp * reviveLeft / 100);
-      reviveLeft = 0;
-      entry.hp = tgt.hp;
-      entry.revive = true;
-    }
+    hits.push({ tgt: tgt.key, amount: dmg, crit, hp: tgt.hp });
     if (tgt.hp <= 0 && tgt.side === 'hero') { deathSeq += 1; tgt.died = deathSeq; }
-    if (src.side === 'hero' && mods.lifesteal > 0) heal(src, dmg * mods.lifesteal / 100, hits);
     return dmg;
   };
   const heal = (tgt, amount, hits) => {
@@ -255,7 +247,6 @@ export function simulateWave({ team, teamState, wave, seed, mods = NO_MODS, revi
     cleared: cleared === true,
     ticks: end,
     teamState: heroes.map((h) => ({ hp: h.hp, res: h.res, died: h.hp > 0 ? 0 : h.died })),
-    revive: reviveLeft,
     monsters: monsterDefs,
     events,
     tracks: events ? Object.fromEntries(units.map((u) => [u.key, u.track])) : null,

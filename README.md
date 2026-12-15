@@ -1,7 +1,7 @@
-# Pixel Wave Dungeon — v4.1 (branch `v.3_version`)
+# Pixel Wave Dungeon — v5.0 (branch `version4`)
 
-Endless Wave · NFT Hero Collector. Built from `GDD_Game_v4.1.md`, `UI_Design_v4.1.md` and `Art_Design_v1.md`
-(v3.0 base + v3.1–v4.1 changes). Where the docs say nothing, the earlier Endless Wave design (first commit, v1) is kept.
+Idle Dungeon · 5 Maps × 10 Stages · NFT Hero Collector. Built from `GDD_Game_v5.0.md`, `UI_Design_v5.0.md` and
+`Art_Design_v1.1.md`. The v3.0–v4.1 notes below are kept for history; where v5.0 changed a rule, the v5.0 section wins.
 
 Monorepo (npm workspaces):
 
@@ -9,7 +9,7 @@ Monorepo (npm workspaces):
 |---|---|
 | `apps/web` | React 19 + Vite + Tailwind 4 + Phaser 3 client. The battle is the home screen; menus open as windows over it. |
 | `apps/api` | Express 5 API. Guest login (JWT). Saves to `apps/api/data/players/*.json` (or MySQL via Prisma). |
-| `packages/game-rules` | Deterministic rules shared by server and client: waves, combat, buffs, rewards, gacha, blacksmith. |
+| `packages/game-rules` | Deterministic rules shared by server and client: stages, combat, rewards, gacha, blacksmith. |
 | `packages/shared` | Constants, validation (zod), helpers. |
 
 ## Run
@@ -23,6 +23,32 @@ npm run balance     # how far sample teams reach
 ```
 
 Old saves (v1 or main-branch format) are rejected with 401; the client then returns to the title screen. Start a new guest.
+
+## What v5.0 changed (done)
+
+- **5 maps × 10 stages, all open (GDD v5.0 3):** Stage 8 = Mini-Boss, Stage 10 = Map Boss. Normal is equally hard on
+  every map. A Run = Stage 1 → 10 of one map; clearing Stage 10 or a wipe ends it, shows the farm summary
+  (Gold / EXP / items of that Run) for ~4 s and starts Stage 1 of the same map 1.5 s later — full HP, everyone back,
+  team snapshot refreshed. No PLAY button, no AUTO, no countdown.
+- **Each map farms one thing:** Map 1 Gold (×4, almost no items) · Map 2 EXP (×4) · Map 3 weapons · Map 4 hat + shirt ·
+  Map 5 pants + shoes. Normal drops up to Rare; Nightmare drops Rare base + Epic / Legendary / Mythic and gives ×6 Gold/EXP.
+- **Nightmare per map:** opens after that map's Normal Stage 10. Monsters ×40.
+- **Dungeon window:** 5 map cards + Normal / 💀 Nightmare switch, farm labels, `🚶 กำลังฟาร์มอยู่ที่นี่`,
+  `[▶ เข้าฟาร์มแมพนี้]` switches at once (`POST /runs {mapIndex, nightmare}`), free, always Stage 1. No checkpoints.
+- **Speed locked at 1.5x.** Run Buffs, AUTO, speed buttons, Best Wave, checkpoints and the 4 status boxes are gone.
+- **Tabs do not pause:** only closing the page does (`pagehide` → keepalive `POST /runs/pause`); as a fallback the server
+  pauses after 3 min without a heartbeat (background tabs throttle timers). Reopening resumes on its own — no popup.
+- **Items: 5 slots** — ⚔ weapon (class-limited: ATK · CRIT · SPD) · 🪖 hat (HP · CRIT RES) · 🛡 shirt (HP · DEF) ·
+  👖 pants (HP · DEF · EVA) · 🥾 shoes (SPD · CRIT). New stats: **EVA** (dodge, grey "Miss", cap 40%) and **CRIT RES**
+  (lowers the attacker's crit chance). Old saves: `armor` → shirt, equip grows to 5 slots, old Runs are dropped.
+- **NFT = Epic+ only** (heroes and items). Sell buttons and `[ลงขาย Market →]` only for Epic+; Market tabs เติม Gold /
+  ตลาดฮีโร่ (Epic+) / ตลาดไอเทม (Epic+) (Phase 3 preview).
+- **Team slots: Gold only** — 500K / 900K / 1.4M / 2.2M / 3.2M. **Bag: 100 slots** (≥90 yellow, full red).
+- **UI:** taller menu buttons, STAGE x/10 box (map, mode badge, 🎯 farm, MINI-BOSS!/BOSS!, ⏱ 1.5x ล็อค) above the SHOP
+  button, hero cards with 5 gear dots and all 8 stats in the tooltip, window header "Stage x/10 ▶ map (mode)",
+  summary as a toast inside an open window, fade + map name on a map switch, Dungeon badge when a Nightmare opens.
+- **Balance (`npm run balance`):** Starters Lv1 reach Stage 5–6 · Starters Lv20 + Uncommon gear clear Stage 10 ·
+  Rare/Epic Lv40 die at Nightmare Stage 4 · Epic+Legendary Lv55 reach the Nightmare boss · Legendary/Mythic Lv60 +8 clear it.
 
 ## What v3.0 changed (done)
 
@@ -75,16 +101,16 @@ Old saves (v1 or main-branch format) are rejected with 401; the client then retu
   BEST / map / BOSS IN, speed + AUTO, and the big SHOP button. Darker menu colours, hover / pressed states on every button.
   No decorative frame. Desktop only (phones get a notice). Heroes window: bigger team slots with ✕ to remove.
 
-## PROTOTYPE placeholders (v3.0 leaves these open)
+## PROTOTYPE placeholders (⚙️ numbers to tune)
 
 | Topic | What the code does now | Where |
 |---|---|---|
-| Heartbeat | Every 2 s; pause after 5 s without one. | `shared/constants` (`HEARTBEAT_*`) |
+| Heartbeat | Every 2 s; pause after 3 min without one, or at once on `pagehide`. | `shared/constants` (`HEARTBEAT_*`) |
+| Stage difficulty | Normal = 2.4 + 0.5 per stage; Nightmare ×40; Mini-Boss HP ×2.5, Boss ×5. | `shared/constants` (`STAGE_*`, `NIGHTMARE_MULTIPLIER`) |
+| Farm by map | Gold/EXP weights and drop chances per map. | `systems/rewards.js` (`FARM`, `RARITY_WEIGHTS`) |
+| Item stats | Per slot, scaled by rarity and +N. | `data/items.js` `itemStats` |
 | Bag full | New items turn into Gold (`ITEM_GOLD_VALUE`). | `systems/player.js` `creditLoot` |
-| Buff rates / stacking | Uncommon 30%; the same buff cannot be held twice. | `shared/constants` `BUFF_UNCOMMON_CHANCE`, `systems/buffs.js` |
 | Level-up during a Run | Applies from the next Run (like other changes). | `systems/player.js` |
-| Endless stall | No time limit; after 60 s monsters enrage +25% every 10 s, hard stop after 2000 s. | `engine/combat.js` |
-| Guest + all-NFT heroes | Guests get 3 starter heroes. (GDD 12.2 is still open.) | `systems/player.js` |
-| Balance | v4.1 rules: Starters Lv1 die ~W42–46 (target W30–50), Lv20 ~W74–83, Rare+Epic ~W85–91, Epic+ mid ~W210–223, Legendary+ ~W700. A 3-hero run earns ~3.5K–11K Gold, so slot 4 (150K) takes many runs. | `npm run balance` |
-| Walk speed / ranges | 3 px per tick; ranges above. | `engine/combat.js` (`WALK_PX`, `RANGE`) |
+| Stage stall | No time limit; after 60 s both sides enrage +25% every 10 s. | `engine/combat.js` |
+| Guest + NFT heroes | Guests get 3 starter heroes (not NFTs). | `systems/player.js` |
 | Prices | Summon 1,000 / 9,000 Gold; hero enhance 1,000×(plus+1); item enhance 500×(plus+1). | `shared/constants` |

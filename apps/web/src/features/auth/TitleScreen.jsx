@@ -23,7 +23,7 @@ export default function TitleScreen() {
           ))}
         </div>
         <h1 className="font-pixel text-4xl md:text-6xl text-amber-300 drop-shadow-[4px_4px_0_#7c2d12] leading-tight">PIXEL WAVE<br />DUNGEON</h1>
-        <p className="mt-2 text-slate-300">Idle Dungeon · Endless Wave · NFT Hero Collector</p>
+        <p className="mt-2 text-slate-300">Idle Dungeon · 5 Maps × 10 Stages · NFT Hero Collector</p>
       </div>
       <Panel className="p-5 w-full max-w-sm flex flex-col gap-3">
         <label className="text-xs text-slate-400" htmlFor="name">ชื่อผู้เล่น (ไม่บังคับ)</label>

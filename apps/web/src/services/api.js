@@ -45,10 +45,8 @@ export const api = {
   equip: (heroUid, slot, itemUid) => request('POST', '/blacksmith/equip', { heroUid, slot, itemUid }),
   autoEquip: (heroUids) => request('POST', '/blacksmith/auto-equip', { heroUids }),
   buyTeamSlot: () => request('POST', '/blacksmith/team-slot'),
-  startRun: (startWave) => request('POST', '/runs', { startWave }),
-  runSpeed: (speed) => request('POST', '/runs/speed', { speed }),
-  setAuto: (auto) => request('POST', '/runs/auto', { auto }),
+  // [▶ เข้าฟาร์มแมพนี้] (GDD v5.0 4.1): switch map / mode, Stage 1 at once.
+  startRun: (mapIndex, nightmare = false) => request('POST', '/runs', { mapIndex, nightmare }),
   pauseRun: (opts) => request('POST', '/runs/pause', undefined, opts),
   resumeRun: () => request('POST', '/runs/resume'),
-  pickBuff: (buffId, replace) => request('POST', '/runs/buff', replace === undefined ? { buffId } : { buffId, replace }),
 };
