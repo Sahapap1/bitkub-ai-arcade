@@ -48,6 +48,8 @@ export const MAP_COUNT = 5;
 export const STAGE_BASE = 2.4; // ⚙️ enemy multiplier at Stage 1 (Normal) — balance: starters Lv1 reach Stage 5-6
 export const STAGE_GROWTH = 0.5; // ⚙️ +0.5 per stage
 export const NIGHTMARE_MULTIPLIER = 40; // ⚙️ Nightmare vs Normal: Epic+Legendary teams reach the boss, Legendary/Mythic clear it
+// Nightmare mode is switched off until its assets exist (owner request, Dec 2026). Turn back on with true.
+export const NIGHTMARE_ENABLED = false;
 export const MINI_BOSS_MULT = 2.5;
 export const MAP_BOSS_MULT = 5;
 

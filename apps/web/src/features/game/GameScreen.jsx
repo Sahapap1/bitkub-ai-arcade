@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { HEARTBEAT_EVERY_MS, SUMMARY_SHOW_MS, STAGES_PER_RUN } from '@pwd/shared/constants';
+import { HEARTBEAT_EVERY_MS, SUMMARY_SHOW_MS, STAGES_PER_RUN, NIGHTMARE_ENABLED } from '@pwd/shared/constants';
 import { HERO_CATALOG, MAPS, canWear, getHeroDef, itemStats } from '@pwd/game-rules';
 import { usePlayer } from '../../state/PlayerContext.jsx';
 import { api } from '../../services/api.js';
@@ -136,7 +136,7 @@ export default function GameScreen() {
   const badges = {
     heroes: player.heroes.some((h) => h.isNew) || betterNewItem(player),
     bag: player.items.some((i) => i.isNew),
-    dungeon: nightmareCount(player) > Number(localStorage.getItem(SEEN_NM) ?? 0),
+    dungeon: NIGHTMARE_ENABLED && nightmareCount(player) > Number(localStorage.getItem(SEEN_NM) ?? 0),
     blacksmith: player.heroes.some((h) => h.duplicates > 0 && h.plus < 10) || Boolean(next && player.gold >= next.cost),
     market: false,
   };
@@ -201,7 +201,7 @@ function ProfileModal({ open, onClose, player }) {
     <Modal open={open} onClose={onClose} title={player.name} className="w-full max-w-sm">
       <div className="flex flex-col gap-2 text-sm">
         <div className="flex justify-between"><span className="text-slate-400">Stage 10 clears</span><span className="font-pixel text-amber-300">{player.stats.clears}</span></div>
-        <div className="flex justify-between"><span className="text-slate-400">Nightmare unlocked</span><span className="font-pixel text-rose-300">{nightmareCount(player)} / {MAPS.length}</span></div>
+        {NIGHTMARE_ENABLED && <div className="flex justify-between"><span className="text-slate-400">Nightmare unlocked</span><span className="font-pixel text-rose-300">{nightmareCount(player)} / {MAPS.length}</span></div>}
         <div className="flex justify-between"><span className="text-slate-400">Collection</span><span className="font-pixel">{owned} / {HERO_CATALOG.length}</span></div>
         <div className="flex justify-between"><span className="text-slate-400">Heroes owned</span><span className="font-pixel">{player.heroes.length}</span></div>
         <div className="flex justify-between"><span className="text-slate-400">Team slots</span><span className="font-pixel">{player.teamSlots} / 6</span></div>
