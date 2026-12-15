@@ -441,3 +441,100 @@ test('paid (coin) summon: no Gold taken, pity applies, the same payment never ro
   grantPaidSummon(p, { count: 1, txKey: 'kub:0xbbb' }, createRng(4), T0 + 9);
   assert.equal(p.heroes.length, 11, 'a different payment rolls');
 });
+
+// ---------- Hero Market ----------
+import { listHero, returnListedHero, checkBuy, receiveBoughtHero, marketFee, marketProceeds, listingView, HERO_CATALOG } from '../index.js';
+
+const epicHeroId = () => HERO_CATALOG.find((h) => h.rarity === 'epic').id;
+const commonHeroId = () => HERO_CATALOG.find((h) => h.rarity === 'common').id;
+function sellerWith(heroId) {
+  const p = fresh();
+  const h = { ...newHero(heroId, T0), plus: 3, level: 12 };
+  p.heroes.push(h);
+  return { p, h };
+}
+
+test('market: only Epic+ heroes can be listed; Common is refused', () => {
+  const { p, h } = sellerWith(commonHeroId());
+  assert.throws(() => listHero(p, { heroUid: h.uid, price: 1000 }, T0), (e) => e instanceof GameError && e.code === 'CANNOT_LIST');
+  assert.ok(p.heroes.includes(h), 'a refused listing changes nothing');
+});
+
+test('market: the hero goes into escrow, keeps level and +, and gear stays in the Bag', () => {
+  const { p, h } = sellerWith(epicHeroId());
+  const l = listHero(p, { heroUid: h.uid, price: 1000 }, T0);
+  assert.equal(p.heroes.some((x) => x.uid === h.uid), false);
+  assert.equal(l.status, 'active');
+  assert.equal(l.hero.level, 12);
+  assert.equal(l.hero.plus, 3);
+  assert.equal(l.sellerId, p.id);
+});
+
+test('market: team heroes, the last hero and bad prices cannot be listed', () => {
+  const { p, h } = sellerWith(epicHeroId());
+  p.team = [h.uid];
+  assert.throws(() => listHero(p, { heroUid: h.uid, price: 1000 }, T0), (e) => e.code === 'CANNOT_LIST');
+  p.team = [];
+  for (const price of [0, 99, 1.5, -5, 1e12, NaN]) {
+    assert.throws(() => listHero(p, { heroUid: h.uid, price }, T0), (e) => e.code === 'BAD_PRICE', `price ${price}`);
+  }
+  const solo = createPlayer({ id: 'solo', name: 'S', now: T0 });
+  const only = newHero(epicHeroId(), T0);
+  solo.heroes = [only];
+  assert.throws(() => listHero(solo, { heroUid: only.uid, price: 1000 }, T0), (e) => e.code === 'CANNOT_LIST');
+});
+
+test('market: buying takes the full price, gives the hero with level and +, refuses own listing and poor buyers', () => {
+  const { p: seller, h } = sellerWith(epicHeroId());
+  const l = listHero(seller, { heroUid: h.uid, price: 1000 }, T0);
+  const buyer = createPlayer({ id: 'b1', name: 'Buyer', now: T0 });
+  buyer.gold = 999;
+  assert.throws(() => checkBuy(buyer, l), (e) => e.code === 'NOT_ENOUGH_GOLD');
+  assert.throws(() => checkBuy(seller, l), (e) => e.code === 'OWN_LISTING');
+  buyer.gold = 5000;
+  checkBuy(buyer, l);
+  const got = receiveBoughtHero(buyer, l, T0);
+  assert.equal(buyer.gold, 4000);
+  assert.equal(got.level, 12);
+  assert.equal(got.plus, 3);
+  assert.notEqual(got.uid, h.uid, 'the buyer gets a new uid');
+  assert.deepEqual(Object.values(got.equip).filter(Boolean), []);
+});
+
+test('market: fee is 5% rounded down, taken from the seller; cancel returns the hero', () => {
+  assert.equal(marketFee(1000), 50);
+  assert.equal(marketProceeds(1000), 950);
+  assert.equal(marketFee(100), 5);
+  assert.equal(marketFee(119), 5);
+  const { p, h } = sellerWith(epicHeroId());
+  const l = listHero(p, { heroUid: h.uid, price: 500 }, T0);
+  const before = p.heroes.length;
+  returnListedHero(p, l, T0);
+  assert.equal(p.heroes.length, before + 1);
+  assert.equal(p.heroes.at(-1).plus, 3);
+  const view = listingView(l, p.id);
+  assert.equal(view.mine, true);
+  assert.equal(view.proceeds, 475);
+});
+
+test('market KUB: needs a linked wallet, exact decimal price, fixed seller address, no Gold change', () => {
+  const { p, h } = sellerWith(epicHeroId());
+  assert.throws(() => listHero(p, { heroUid: h.uid, currency: 'kub', priceKub: '0.5' }, T0), (e) => e.code === 'WALLET_NOT_LINKED');
+  p.wallets = { kub: { address: '0xabc0000000000000000000000000000000000001' } };
+  for (const bad of ['0.00001', '0', '-1', '1e5', 'abc', '', '9999999999', '0.1234567890123456789']) {
+    assert.throws(() => listHero(p, { heroUid: h.uid, currency: 'kub', priceKub: bad }, T0), (e) => e.code === 'BAD_PRICE', bad);
+  }
+  assert.ok(p.heroes.includes(h), 'refused listings keep the hero');
+  const l = listHero(p, { heroUid: h.uid, currency: 'kub', priceKub: '0.5' }, T0);
+  assert.equal(l.currency, 'kub');
+  assert.equal(l.priceWei, '500000000000000000');
+  assert.equal(l.sellerAddress, '0xabc0000000000000000000000000000000000001');
+  const v = listingView(l, 'someone');
+  assert.equal(v.priceKub, '0.5');
+  assert.equal(v.fee, 0);
+  const buyer = createPlayer({ id: 'b2', name: 'B', now: T0 });
+  assert.throws(() => checkBuy(buyer, l), (e) => e.code === 'WRONG_CURRENCY', 'a KUB hero cannot be bought with Gold');
+  const gold = buyer.gold;
+  receiveBoughtHero(buyer, l, T0);
+  assert.equal(buyer.gold, gold, 'KUB listings never touch the buyer Gold');
+});

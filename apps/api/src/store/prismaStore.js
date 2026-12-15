@@ -6,8 +6,80 @@ export async function createPrismaStore() {
   const prisma = globalThis.__pwdPrisma ?? new PrismaClient();
   if (!globalThis.__pwdPrisma) globalThis.__pwdPrisma = prisma;
 
+  // Listings: indexed columns + the hero snapshot as JSON. State changes use conditional updates (updateMany ... count),
+  // so two buyers - even on two serverless instances - can never both win the same listing.
+  const toListing = (r) => ({
+    id: r.id, sellerId: r.sellerId, sellerName: r.sellerName, heroId: r.heroId, rarity: r.rarity, hero: r.hero, price: r.price,
+    status: r.status, settled: r.settled, buyerId: r.buyerId, createdAt: Number(r.createdAt), closedAt: r.closedAt == null ? null : Number(r.closedAt),
+    currency: r.currency, priceWei: r.priceWei, sellerAddress: r.sellerAddress, reservedBy: r.reservedBy, txHash: r.txHash,
+    reservedUntil: r.reservedUntil == null ? null : Number(r.reservedUntil),
+  });
+  const market = {
+    async insert(l) {
+      await prisma.marketListing.create({ data: { ...l, createdAt: BigInt(l.createdAt), closedAt: null, reservedUntil: null } });
+      return l;
+    },
+    async get(id) { const r = await prisma.marketListing.findUnique({ where: { id } }); return r ? toListing(r) : null; },
+    activeBy: (sellerId) => prisma.marketListing.count({ where: { sellerId, status: { in: ['active', 'reserved'] } } }),
+    async listActive({ rarity, sort, limit }) {
+      const rows = await prisma.marketListing.findMany({
+        where: { status: { in: ['active', 'reserved'] }, ...(rarity ? { rarity } : {}) },
+        orderBy: sort === 'new' ? [{ createdAt: 'desc' }] : [{ price: 'asc' }, { createdAt: 'desc' }],
+        take: limit,
+      });
+      return rows.map(toListing);
+    },
+    async history(playerId, limit) {
+      const rows = await prisma.marketListing.findMany({
+        where: { OR: [{ sellerId: playerId }, { buyerId: playerId }] }, orderBy: { createdAt: 'desc' }, take: limit,
+      });
+      return rows.map(toListing);
+    },
+    async claimSold(id, buyerId, now) {
+      const { count } = await prisma.marketListing.updateMany({ where: { id, status: 'active' }, data: { status: 'sold', buyerId, closedAt: BigInt(now) } });
+      return count ? market.get(id) : null;
+    },
+    async reserve(id, buyerId, until, now) {
+      const { count } = await prisma.marketListing.updateMany({
+        where: {
+          id, currency: 'kub',
+          OR: [{ status: 'active' }, { status: 'reserved', reservedBy: buyerId }, { status: 'reserved', reservedUntil: { lte: BigInt(now) } }],
+        },
+        data: { status: 'reserved', reservedBy: buyerId, reservedUntil: BigInt(until) },
+      });
+      return count ? market.get(id) : null;
+    },
+    async release(id, buyerId) {
+      const { count } = await prisma.marketListing.updateMany({ where: { id, status: 'reserved', reservedBy: buyerId }, data: { status: 'active', reservedBy: null, reservedUntil: null } });
+      return count ? market.get(id) : null;
+    },
+    async completeKub(id, buyerId, txHash, now) {
+      const { count } = await prisma.marketListing.updateMany({
+        where: { id, status: 'reserved', reservedBy: buyerId },
+        data: { status: 'sold', buyerId, txHash, settled: true, closedAt: BigInt(now), reservedBy: null, reservedUntil: null },
+      });
+      return count ? market.get(id) : null;
+    },
+    async cancel(id, sellerId, now) {
+      const { count } = await prisma.marketListing.updateMany({
+        where: { id, sellerId, OR: [{ status: 'active' }, { status: 'reserved', reservedUntil: { lte: BigInt(now) } }] },
+        data: { status: 'cancelled', closedAt: BigInt(now), reservedBy: null, reservedUntil: null },
+      });
+      return count ? market.get(id) : null;
+    },
+    async unsettledFor(sellerId) {
+      const rows = await prisma.marketListing.findMany({ where: { sellerId, status: 'sold', settled: false } });
+      return rows.map(toListing);
+    },
+    async markSettled(id) {
+      const { count } = await prisma.marketListing.updateMany({ where: { id, status: 'sold', settled: false }, data: { settled: true } });
+      return count > 0;
+    },
+  };
+
   return {
     kind: 'mysql',
+    market,
     async claimTx(key, playerId) {
       try {
         await prisma.paidTx.create({ data: { txKey: key, playerId } });

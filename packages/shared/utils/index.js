@@ -45,3 +45,18 @@ export function weightedPick(rng, weights) {
 }
 
 export const formatNumber = (n) => Math.floor(n).toLocaleString('en-US');
+
+// ---- KUB amounts: exact decimal <-> wei (BigInt), no floating point ----
+/** "0.0001" -> 100000000000000n. Returns null for anything that is not a plain decimal with up to 18 digits after the point. */
+export function kubToWei(text) {
+  if (typeof text !== 'string' || !/^\d{1,9}(\.\d{1,18})?$/.test(text.trim())) return null;
+  const [whole, frac = ''] = text.trim().split('.');
+  return BigInt(whole) * 10n ** 18n + BigInt(frac.padEnd(18, '0'));
+}
+/** 100000000000000n -> "0.0001" (trailing zeros removed). */
+export function weiToKub(wei) {
+  const w = BigInt(wei);
+  const whole = w / 10n ** 18n;
+  const frac = (w % 10n ** 18n).toString().padStart(18, '0').replace(/0+$/, '');
+  return frac ? `${whole}.${frac}` : `${whole}`;
+}

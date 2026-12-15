@@ -10,3 +10,4 @@ export * from './systems/progression.js';
 export * from './systems/gacha.js';
 export * from './systems/blacksmith.js';
 export * from './systems/player.js';
+export * from './systems/market.js';

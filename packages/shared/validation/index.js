@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { ITEM_SLOTS, MAP_COUNT, MAX_TEAM_SLOTS } from '../constants/index.js';
+import { ITEM_SLOTS, MAP_COUNT, MAX_TEAM_SLOTS, MARKET_MIN_PRICE, MARKET_MAX_PRICE } from '../constants/index.js';
 
 const uid = z.string().min(1).max(64);
 
@@ -13,6 +13,16 @@ export const summonSchema = z.object({ count: z.union([z.literal(1), z.literal(1
 export const couponSummonSchema = z.object({ requestId: z.string().trim().min(8).max(64).regex(/^[A-Za-z0-9_-]+$/) });
 // Coin summon (paid): the server decides price and rewards; the client only names the chain and the transaction.
 export const coinSummonSchema = z.object({ chain: z.enum(['kub', 'sol']), count: z.union([z.literal(1), z.literal(10)]), txHash: z.string().trim().min(16).max(128) });
+// Gold listing: { heroUid, price }. KUB listing: { heroUid, currency: 'kub', priceKub: '0.5' } (exact decimal text, never a float).
+export const marketListSchema = z.union([
+  z.object({ heroUid: uid, currency: z.literal('gold').optional(), price: z.number().int().min(MARKET_MIN_PRICE).max(MARKET_MAX_PRICE) }),
+  z.object({ heroUid: uid, currency: z.literal('kub'), priceKub: z.string().trim().regex(/^\d{1,9}(\.\d{1,18})?$/) }),
+]);
+export const marketPaySchema = z.object({
+  listingId: z.string().trim().min(4).max(40).regex(/^[A-Za-z0-9_-]+$/),
+  txHash: z.string().trim().regex(/^0x[0-9a-fA-F]{64}$/),
+});
+export const marketIdSchema = z.object({ listingId: z.string().trim().min(4).max(40).regex(/^[A-Za-z0-9_-]+$/) });
 export const enhanceHeroSchema = z.object({ targetUid: uid, fodderUid: uid });
 export const enhanceItemSchema = z.object({ itemUid: uid });
 export const equipSchema = z.object({ heroUid: uid, slot: z.enum(ITEM_SLOTS), itemUid: uid.nullable() });

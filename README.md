@@ -240,3 +240,26 @@ Old saves (v1 or main-branch format) are rejected with 401; the client then retu
 | Stage stall | No time limit; after 60 s both sides enrage +25% every 10 s. | `engine/combat.js` |
 | Guest + NFT heroes | Guests get 3 starter heroes (not NFTs). | `systems/player.js` |
 | Prices | Summon 1,000 / 9,000 Gold; hero enhance 1,000×(plus+1); item enhance 500×(plus+1). | `shared/constants` |
+
+## Hero Market (Epic+ heroes, Gold)
+
+Players sell Epic, Legendary and Mythic heroes to each other for Gold. There is no smart contract: the server holds everything.
+
+- **List** (`POST /market/list {heroUid, price}`): only Epic+, not in the team or Run, never the last hero; price is a whole number from 100 to 100,000,000; at most 10 active listings. The hero leaves the seller's roster and sits in the listing (escrow). Its gear stays in the Bag.
+- **Buy** (`POST /market/buy {listingId}`): the server reads the price from the listing, checks Gold, then claims the listing atomically in the store (one buyer wins; the other gets 409), takes the full price and gives the hero (level and + kept, new uid, no gear).
+- **Seller paid**: price minus a 5% fee (burned), credited right after the sale; if that step fails it is retried on the seller's next `GET /market/mine`. Each sale pays once.
+- **Cancel** (`POST /market/cancel`): only the seller, only while active; the hero comes back.
+- `GET /market?rarity=&sort=price|new` browses; `GET /market/mine` shows my listings and history. The client never sends a price for a purchase, only the listing id.
+- Storage: file store keeps `apps/api/data/market.json`; the DB store uses the `MarketListing` table (run `npx prisma db push` once to create it).
+- Limits: hero is removed and the listing inserted in two steps (not one DB transaction), so a crash between them could leave a hero both listed and owned; KUB payments are described below (direct wallet transfer, no contract), Solana is not built.
+
+### Selling for KUB (crypto)
+
+A listing can be priced in KUB instead of Gold. No smart contract is involved: the buyer sends a plain KUB transfer to the **seller's own linked wallet**, and the server hands over the hero only after it has checked that transfer on the chain.
+
+1. **List** with `{heroUid, currency: 'kub', priceKub: '0.5'}`: the seller needs a linked KUB wallet (its address is fixed on the listing); the price is exact decimal text from 0.0001 to 1,000,000 KUB.
+2. **Reserve** (`POST /market/reserve`): holds the hero for the buyer for 15 minutes and returns the seller address and exact amount in wei. Nobody else can pay for it meanwhile; the seller cannot cancel during the hold. `POST /market/release` gives the hold back.
+3. The buyer pays from the wallet linked to their account (MetaMask, OKX, Rabby; not KUB Wallet, see below).
+4. **Pay** (`POST /market/pay {listingId, txHash}`): the server verifies the transaction: succeeded, right network, `from` = the buyer's linked wallet, `to` = the seller's wallet on the listing, value ≥ price, enough confirmations. The hash is claimed in the shared ledger for **that listing only** (it cannot buy a second hero or a coin summon), then the hero moves to the buyer. Sending the same hash again is a harmless replay.
+- No market fee on KUB sales (a fee would need a contract or a second transfer). Solana is not supported.
+- **Limits:** KUB Wallet (smart account) payments are refused because a bundler sends them and `from`/`to` are not the player's. If a hold expires and another buyer takes the hero before the first buyer's payment is confirmed, that payment is recorded but gets no hero: the buyer must contact support with the transaction hash (refunds are manual, the seller received the KUB). The 15-minute hold makes this rare.

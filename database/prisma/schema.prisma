@@ -41,3 +41,28 @@ model AuthChallenge {
 
   @@index([expiresAt])
 }
+
+model MarketListing {
+  id         String  @id @db.VarChar(40)
+  sellerId   String  @db.VarChar(32)
+  sellerName String  @db.VarChar(24)
+  buyerId    String? @db.VarChar(32)
+  heroId     String  @db.VarChar(32)
+  rarity     String  @db.VarChar(16)
+  hero       Json
+  price      Int
+  currency   String  @default("gold") @db.VarChar(8)
+  priceWei   String? @db.VarChar(40)
+  sellerAddress String? @db.VarChar(64)
+  reservedBy String? @db.VarChar(32)
+  reservedUntil BigInt?
+  txHash     String? @db.VarChar(80)
+  status     String  @db.VarChar(12)
+  settled    Boolean @default(false)
+  createdAt  BigInt
+  closedAt   BigInt?
+
+  @@index([status, rarity, price])
+  @@index([sellerId, status])
+  @@index([buyerId])
+}

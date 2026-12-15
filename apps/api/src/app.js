@@ -9,6 +9,7 @@ import summonRoutes from './modules/summon/routes.js';
 import blacksmithRoutes from './modules/blacksmith/routes.js';
 import runRoutes from './modules/runs/routes.js';
 import walletRoutes from './modules/wallet/routes.js';
+import marketRoutes from './modules/market/routes.js';
 
 export function createApp() {
   const app = express();
@@ -23,6 +24,7 @@ export function createApp() {
   app.use('/blacksmith', blacksmithRoutes);
   app.use('/runs', runRoutes);
   app.use('/wallet', walletRoutes);
+  app.use('/market', marketRoutes);
 
   app.use(notFound);
   app.use(errorHandler);

@@ -133,6 +133,6 @@ npm run balance
   PixelLab works through the MCP in this project (`claude mcp add pixellab …`, local scope); `get_balance` shows $0 but
   generations are charged to the subscription. A UI kit costs 10 generations, 64 icons at 32 px cost 10.
 - Menu text is lifted by CSS (`.menu-body`), not rewritten per window; at 1600 px wide the Bag/Heroes filter rows are tight.
-- Market, top-up, wallet, Bag expansion: Phase 3 preview only (no payments exist in code).
+- Hero Market (Epic+ heroes, priced in Gold, 5% fee burned) is live: rules `packages/game-rules/systems/market.js`, API `apps/api/src/modules/market`, UI `features/market/HeroMarket.jsx`. Top-up and Bag expansion stay Phase 3 previews (no payment contract).
 - GDD open decisions: starter heroes, guest vs wallet login, crypto currency, mid-run level-ups, final Nightmare curve.
-- Market badge ("listed item sold") has no data source until the Market exists.
+- Market badge ("listed hero sold"): `/market/mine` returns `paid`; no badge is wired to it yet.

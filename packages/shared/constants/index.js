@@ -18,6 +18,15 @@ export const FRONT_ROW_CLASSES = Object.freeze(['warrior', 'tank', 'assassin']);
 export const ITEM_SLOTS = Object.freeze(['weapon', 'hat', 'shirt', 'pants', 'shoes']);
 // Only Epic+ heroes and items are NFTs and can be sold on the Marketplace (GDD v5.0 6).
 export const NFT_RARITIES = Object.freeze(['epic', 'legendary', 'mythic']);
+// Hero Market (Epic+ heroes, priced in Gold; no smart contract involved).
+export const MARKET_FEE_PCT = 5; // taken from the seller's proceeds and burned
+export const MARKET_MIN_PRICE = 100;
+export const MARKET_MAX_PRICE = 100_000_000;
+export const MARKET_MAX_LISTINGS = 10; // active listings per seller
+// KUB-priced listings: the buyer pays the seller's wallet directly (plain transfer, no contract, so no fee can be taken).
+export const MARKET_KUB_MIN = '0.0001';
+export const MARKET_KUB_MAX = '1000000';
+export const MARKET_RESERVE_MS = 15 * 60 * 1000; // a buyer holds a KUB listing this long while paying
 export const isNftRarity = (rarity) => NFT_RARITIES.includes(rarity);
 export const WEAPONS_BY_CLASS = Object.freeze({
   warrior: ['sword', 'axe'],
