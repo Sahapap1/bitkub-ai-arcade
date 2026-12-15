@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { RARITY_COLOR, NIGHTMARE_ENABLED } from '@pwd/shared/constants';
+import { RARITY_COLOR } from '@pwd/shared/constants';
 import { MAPS } from '@pwd/game-rules';
 import { usePlayer } from '../../state/PlayerContext.jsx';
 import { api } from '../../services/api.js';
@@ -15,8 +15,7 @@ const hex = (c, a = '') => `#${c.toString(16).padStart(6, '0')}${a}`;
  */
 export default function DungeonWindow({ close }) {
   const { player, act } = usePlayer();
-  // Nightmare mode is hidden until its assets exist (NIGHTMARE_ENABLED).
-  const [nightmare, setNightmare] = useState(NIGHTMARE_ENABLED && player.map.nightmare);
+  const [nightmare, setNightmare] = useState(player.map.nightmare);
   const [busy, setBusy] = useState(false);
   const here = player.map;
 
@@ -30,8 +29,8 @@ export default function DungeonWindow({ close }) {
   return (
     <div className="h-full flex flex-col">
       <div className="flex items-center gap-4 px-6 pt-5">
-        {NIGHTMARE_ENABLED && <Button color={nightmare ? 'dark' : 'green'} onClick={() => setNightmare(false)}>Normal</Button>}
-        {NIGHTMARE_ENABLED && <Button color={nightmare ? 'red' : 'dark'} onClick={() => setNightmare(true)}>💀 Nightmare</Button>}
+        <Button color={nightmare ? 'dark' : 'green'} onClick={() => setNightmare(false)}>Normal</Button>
+        <Button color={nightmare ? 'red' : 'dark'} onClick={() => setNightmare(true)}>💀 Nightmare</Button>
         <span className={`ml-3 text-sm ${nightmare ? 'text-rose-300' : 'text-slate-300'}`}>
           {nightmare
             ? '⚠ Extreme difficulty — High-end Epic + Legendary/Mythic squad recommended · Drops Epic–Mythic'

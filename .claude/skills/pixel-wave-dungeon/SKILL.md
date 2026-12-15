@@ -17,7 +17,7 @@ description: How to run, change and ship Pixel Wave Dungeon (this repo). Read it
 | Design docs implemented | `GDD_Game_v5.3.md` · `UI_Design_v5.3.md` · `Art_Design_v1.4.md` |
 | Branch with the latest work | `main` (merged from `version5` at `7cf5aa9`, then updated with KUB wallet, coupons and paid summons) |
 | Save version | `SAVE_VERSION = 7` (accepts v3–v7, migrates on load) · v7 = free coupons + paid-summon ledger |
-| Nightmare | Disabled until assets exist (`NIGHTMARE_ENABLED = false`) |
+| Nightmare | Enabled; Normal and Nightmare are both available in the Dungeon window |
 | Where the design docs live | Not in the repo. The owner keeps them outside it (e.g. `~/Desktop/ai_arcane/GDD_Game_vX.md`, `UI_Design_vX.md`, `Art_Design_vX.md`) and attaches them to the request |
 
 ## What the game is (v5.3)
@@ -128,11 +128,8 @@ npm run balance
 - **Coin summon** (README "Coin summon: what is missing"): treasury address, payment contract for KUB Wallet (smart account),
   Solana payments, Prisma claim table, real prices. New players start with 0 heroes + 3 Common coupons; Gold summon is off.
 
-- **Nightmare is switched off** (`NIGHTMARE_ENABLED = false` in shared constants) until its assets exist: Dungeon hides the
-  mode switch, the server refuses Nightmare Runs, and saves farming Nightmare go back to Normal. Set it to `true` to restore.
-
 - Art: separate sun/moon (`<area>_sun.png`); item toasts in the battle still use emoji text, and 16/24 px item icons per slot/rarity remain outstanding.
-- PixelLab UI pack is in `apps/web/src/assets/ui` (panel/plaque 9-slices, 6 frames, 37 icons). Item art is in `assets/ui/items` (rarity = CSS aura). Still missing: gauge art, rarity-tinted card frames (cards keep the CSS `.px-panel` so the rarity edge colour works).
+- PixelLab UI pack is in `apps/web/src/assets/ui` (panel/plaque 9-slices, map/nightmare frames, icons and item art; rarity = CSS aura). Still missing: gauge art, rarity-tinted card frames (cards keep the CSS `.px-panel` so the rarity edge colour works).
   PixelLab works through the MCP in this project (`claude mcp add pixellab …`, local scope); `get_balance` shows $0 but
   generations are charged to the subscription. A UI kit costs 10 generations, 64 icons at 32 px cost 10.
 - Menu text is lifted by CSS (`.menu-body`), not rewritten per window; at 1600 px wide the Bag/Heroes filter rows are tight.
