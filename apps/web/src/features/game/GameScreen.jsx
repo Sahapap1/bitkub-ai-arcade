@@ -7,7 +7,7 @@ import PhaserView from '../../game/PhaserView.jsx';
 import WaveRunScene from '../../game/scenes/WaveRunScene.js';
 import { Button, Modal, Window, MENUS } from '../../components/ui.jsx';
 import {
-  TopBar, StagePanel, ShopButton, LeftPanel, HeroCards, EpicToast, FarmSummary, useToasts, itemToast, isEpicPlus, summaryText,
+  TopBar, StagePanel, StageTracker, ShopButton, LeftPanel, HeroCards, EpicToast, FarmSummary, useToasts, itemToast, isEpicPlus, summaryText,
 } from './Hud.jsx';
 import SettingsModal from '../lobby/SettingsModal.jsx';
 import HeroesWindow from '../heroes/HeroesPage.jsx';
@@ -19,6 +19,8 @@ import MarketWindow from '../market/MarketPage.jsx';
 
 const WINDOWS = { heroes: HeroesWindow, bag: BagWindow, dungeon: DungeonWindow, blacksmith: BlacksmithWindow, shop: ShopWindow, market: MarketWindow };
 const SEEN_NM = 'pwd.seenNightmare';
+// Corner ornaments of the map frames (UI v5.3 1.3): vines, crystals, sun relief, icicles, magma.
+const FRAME_CORNER = { shadow_forest: '🌿', crystal_cave: '💎', lost_desert: '☀', ice_castle: '❄', lava_hell: '🔥' };
 const itemScore = (it) => Object.entries(itemStats(it)).reduce((s, [k, v]) => s + v * ({ hp: 0.1, crit: 2, critRes: 1.5, eva: 4 }[k] ?? 1), 0);
 
 /** Heroes badge: a new hero, or a new item better than what a team hero wears (UI 2.3). */
@@ -151,14 +153,24 @@ export default function GameScreen() {
   const menu = win && MENUS.find((m) => m.id === win.id);
   const Content = win && WINDOWS[win.id];
 
+  // Map-themed outer frame (UI v5.3 1.3): follows the Run on screen; Nightmare has its own crimson frame.
+  const frameMap = MAPS[liveHud?.mapIndex ?? player.run?.mapIndex ?? player.map.index];
+  const frameNm = liveHud?.nightmare ?? player.run?.nightmare ?? player.map.nightmare;
+  const frameTheme = frameNm ? 'nightmare' : frameMap.id;
+  const corner = frameNm ? '💀' : FRAME_CORNER[frameMap.id];
+
   return (
-    <div className="relative h-full w-full overflow-hidden bg-ink flex flex-col">
+    <div className="map-frame relative h-full w-full overflow-hidden bg-ink flex flex-col" data-theme={frameTheme}>
+      {['top-0 left-0', 'top-0 right-0', 'bottom-0 left-0', 'bottom-0 right-0'].map((pos) => (
+        <span key={pos} className={`frame-corner ${pos}`} aria-hidden="true">{corner}</span>
+      ))}
       <TopBar player={player} gold={gold} onProfile={() => setModal('profile')} onGold={() => open('market', { tab: 'topup' })} onSettings={() => setModal('settings')} />
       <div className="flex-1 min-h-0 flex">
         <LeftPanel open={win?.id} badges={badges} onOpen={open} locked={teamEmpty} />
 
         <div className="relative flex-1 min-w-0 flex flex-col justify-center gap-2 p-2">
-          <div className="relative w-full battle-box bg-black" style={{ aspectRatio: '8 / 3', maxHeight: 'calc(100% - clamp(130px,18.5vh,200px) - 8px)' }}>
+          <StageTracker hud={liveHud} player={player} />
+          <div className="relative w-full battle-box bg-black" style={{ aspectRatio: '8 / 3', maxHeight: 'calc(100% - clamp(130px,18.5vh,200px) - clamp(54px,7vh,76px) - 16px)' }}>
             <PhaserView scene={WaveRunScene} mode="fit" registry={registry} onReady={onReady} className="absolute inset-0" />
             <EpicToast toasts={toasts} />
             {!win && <FarmSummary summary={summary} />}

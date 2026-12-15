@@ -1,5 +1,5 @@
 import {
-  STARTING_GOLD, SUMMON_COST, BAG_START_SLOTS, ITEM_GOLD_VALUE, RUN_RESTART_MS, HEARTBEAT_TIMEOUT_MS,
+  STARTING_GOLD, SUMMON_COST, BAG_START_SLOTS, ITEM_GOLD_VALUE, RUN_RESTART_MS, DEATH_WAIT_MS, HEARTBEAT_TIMEOUT_MS,
   TEAM_SLOT_UNLOCKS, START_TEAM_SLOTS, MAX_TEAM_SLOTS, LEGACY_SLOT_REFUND, MAP_COUNT, BOSS_STAGE, ITEM_SLOTS, isNftRarity, GAME_SPEED,
   RARITIES, heroSellGold, itemSellGold,
 } from '@pwd/shared/constants';
@@ -181,7 +181,8 @@ export function syncPlayer(player, now) {
     advanceRun(run, tick);
     creditLoot(player, run, tick);
     if (!run.ended) break;
-    const endAt = timeAtTick(run, run.endTick);
+    // GDD v5.3 4.1: the last Death animation (last hero / Stage 10 boss) plays out before the summary and Stage 1.
+    const endAt = timeAtTick(run, run.endTick) + DEATH_WAIT_MS;
     if (now < endAt) break;
     endRun(player, run.endReason, endAt);
     const at = endAt + RUN_RESTART_MS;

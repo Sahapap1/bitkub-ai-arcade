@@ -56,9 +56,12 @@ export function HeroPortrait({ heroId, size = 64, silhouette = false, plus = 0, 
   );
 }
 
+/** Class icons (UI v5.3 8.2; emoji stand-ins until the PixelLab icon pack exists). */
+export const CLASS_ICON = Object.freeze({ warrior: '⚔', tank: '🛡', archer: '🏹', mage: '🧙', healer: '⚕', assassin: '🗡' });
+
 export function ClassBadge({ heroId }) {
   const def = getHeroDef(heroId);
-  return <span className="font-pixel text-[10px] text-slate-300">{CLASS_INFO[def.class].label}</span>;
+  return <span className="font-pixel text-[10px] text-slate-300">{CLASS_ICON[def.class]} {CLASS_INFO[def.class].label}</span>;
 }
 
 export function Bar({ value, max, color = '#4ade80', className = '' }) {
@@ -119,17 +122,18 @@ export function Window({ menu, onClose, waveTag, alive, alert, headerExtra, chil
   return (
     <>
       <div className="absolute inset-0 bg-black/50" onClick={onClose} />
-      <div className="absolute inset-1.5 flex flex-col px-panel animate-pop" style={{ borderColor: menu.color }}>
-        <div className="flex items-center gap-3 px-3 py-1.5 border-b-3 shrink-0" style={{ background: menu.bg ?? `${menu.color}33`, borderColor: menu.color }}>
-          <PixelIcon name={menu.icon} size={18} />
-          <h1 className="font-pixel text-lg text-white drop-shadow-[2px_2px_0_#000]">{menu.title}</h1>
+      <div className="absolute inset-1 flex flex-col px-panel animate-pop" style={{ backgroundColor: '#1a1c2ce6' }}>
+        {/* Window header (UI v5.3 3): 64 px, 40 px icon, 28–32 px title, category colour. */}
+        <div className="flex items-center gap-3 px-4 h-[clamp(46px,5.9vh,64px)] border-b-3 shrink-0" style={{ background: menu.bg ?? `${menu.color}33`, borderColor: '#141013', boxShadow: 'inset 0 -2px 0 #d4a23866' }}>
+          <PixelIcon name={menu.icon} size={30} />
+          <h1 className="font-pixel text-[clamp(20px,1.6vw,32px)] text-white">{menu.title}</h1>
           {headerExtra}
           <div className="flex-1" />
-          <span className="font-pixel text-[11px] px-2 py-0.5 bg-black/50 text-slate-300">{waveTag}</span>
-          {alive && <span className="font-pixel text-[11px] px-2 py-0.5 bg-black/50 text-slate-300" title="Heroes alive / team size">👥 {alive}</span>}
-          <Button size="sm" color="dark" onClick={onClose} aria-label="Close">✕</Button>
+          <span className="font-pixel text-[clamp(11px,0.8vw,16px)] px-2 py-1 bg-black/50 text-slate-200">{waveTag}</span>
+          {alive && <span className="font-pixel text-[clamp(11px,0.8vw,16px)] px-2 py-1 bg-black/50 text-slate-200" title="Heroes alive / team size">👥 {alive}</span>}
+          <button type="button" onClick={onClose} aria-label="Close" className="px-btn bg-panel-2 text-slate-100 hover:text-rose-300 w-9 h-9 flex items-center justify-center text-lg">✕</button>
         </div>
-        <div className="flex-1 min-h-0 overflow-hidden relative">
+        <div className="menu-body flex-1 min-h-0 overflow-hidden relative">
           {children}
           {alert && (
             <div key={alert.key} className="absolute top-2 left-1/2 -translate-x-1/2 z-50 pointer-events-none px-panel px-3 py-1.5 font-pixel text-xs animate-summary whitespace-nowrap"

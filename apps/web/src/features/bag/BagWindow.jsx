@@ -6,7 +6,13 @@ import { api } from '../../services/api.js';
 import { Button, Panel, Modal, RarityTag, Confirm } from '../../components/ui.jsx';
 import { statText } from '../heroes/GearPanel.jsx';
 
-/** Bag (UI v5.0 5): 100 slots, 6 tabs (all + 5 gear slots). Epic+ items are NFTs and can go to the Market. */
+/**
+ * Bag (UI v5.3 5): 100 slots. Row 1 = 6 category tabs; row 2 = one row of rarity pills with [All Classes ▾] and
+ * [Newest ▾] pinned right. The class filter only means something for weapons: on armour tabs it resets and greys out.
+ * Epic+ items are NFTs and can go to the Market.
+ */
+const SORTS = [['new', 'Newest'], ['rarityHigh', 'Highest Rarity'], ['rarityLow', 'Lowest Rarity'], ['plus', 'Highest Enhance']];
+const ARMOR = new Set(['hat', 'shirt', 'pants', 'shoes']);
 export default function BagWindow({ open }) {
   const { player, act, notify } = usePlayer();
   const [selling, setSelling] = useState(null);
@@ -28,14 +34,24 @@ export default function BagWindow({ open }) {
     if (newOnOpen.current.size) act(() => api.markItemsSeen());
   }, [act]);
 
+  const armorTab = ARMOR.has(tab);
+  useEffect(() => { if (armorTab) setCls('all'); }, [armorTab]);
   const owner = (itemUid) => player.heroes.find((h) => Object.values(h.equip).includes(itemUid));
-  const list = useMemo(() => player.items
-    .filter((i) => tab === 'all' || i.slot === tab)
-    .filter((i) => rarity === 'all' || i.rarity === rarity)
-    .filter((i) => cls === 'all' || i.slot !== 'weapon' || canUseWeapon(cls, i.kind))
-    .sort(sort === 'new'
-      ? (a, b) => Number(newOnOpen.current.has(b.uid)) - Number(newOnOpen.current.has(a.uid)) || player.items.indexOf(b) - player.items.indexOf(a)
-      : (a, b) => RARITIES.indexOf(b.rarity) - RARITIES.indexOf(a.rarity) || b.plus - a.plus), [player.items, tab, rarity, cls, sort]);
+  const list = useMemo(() => {
+    const order = (a, b) => player.items.indexOf(b) - player.items.indexOf(a);
+    const rank = (i) => RARITIES.indexOf(i.rarity);
+    const cmp = {
+      new: (a, b) => Number(newOnOpen.current.has(b.uid)) - Number(newOnOpen.current.has(a.uid)) || order(a, b),
+      rarityHigh: (a, b) => rank(b) - rank(a) || b.plus - a.plus || order(a, b),
+      rarityLow: (a, b) => rank(a) - rank(b) || a.plus - b.plus || order(a, b),
+      plus: (a, b) => b.plus - a.plus || rank(b) - rank(a) || order(a, b),
+    }[sort];
+    return player.items
+      .filter((i) => tab === 'all' || i.slot === tab)
+      .filter((i) => rarity === 'all' || i.rarity === rarity)
+      .filter((i) => cls === 'all' || i.slot !== 'weapon' || canUseWeapon(cls, i.kind))
+      .sort(cmp);
+  }, [player.items, tab, rarity, cls, sort]);
 
   const item = player.items.find((i) => i.uid === uid) ?? list[0];
   const { used, max } = player.bag;
@@ -44,33 +60,41 @@ export default function BagWindow({ open }) {
 
   return (
     <div className="h-full flex flex-col">
-      <div className="flex items-center gap-2 px-3 pt-2">
-        <span className={`font-pixel text-sm ${fill}`}>BAG {used}/{max}</span>
+      <div className="flex items-center gap-3 px-5 pt-3">
+        <span className={`font-pixel text-lg ${fill}`}>BAG {used}/{max}</span>
         <Button size="sm" color="leather" onClick={() => setExpand(true)}>＋Expand</Button>
         {used >= max && <span className="text-[11px] text-rose-300">Bag full — new items are converted to Gold automatically</span>}
       </div>
-      <div className="flex-1 min-h-0 flex gap-3 p-3">
-        <Panel className="flex-1 min-w-0 flex flex-col p-2">
-          <div className="flex gap-1 mb-2 flex-wrap items-center">
-            {['all', ...ITEM_SLOTS].map((t) => <Button key={t} size="sm" color={tab === t ? 'leather' : 'dark'} onClick={() => setTab(t)}>{t === 'all' ? 'All' : `${SLOT_ICON[t]} ${SLOT_LABEL[t]}`}</Button>)}
+      <div className="flex-1 min-h-0 flex gap-[clamp(12px,1vw,20px)] p-[clamp(12px,1.25vw,24px)] pt-3">
+        <Panel className="flex-1 min-w-0 flex flex-col p-[clamp(10px,1vw,20px)]">
+          {/* Row 1: 6 category tabs (UI v5.3 5). */}
+          <div className="flex gap-[clamp(6px,0.6vw,12px)] mb-2.5 flex-wrap items-center">
+            {['all', ...ITEM_SLOTS].map((t) => <Button key={t} color={tab === t ? 'leather' : 'dark'} onClick={() => setTab(t)}>{t === 'all' ? 'All' : `${SLOT_ICON[t]} ${SLOT_LABEL[t]}`}</Button>)}
+          </div>
+          {/* Row 2: one row of rarity pills + [All Classes ▾] and [Newest ▾] pinned right. */}
+          <div className="flex gap-[clamp(4px,0.5vw,10px)] mb-3 items-center">
+            {['all', ...RARITIES].map((r) => (
+              <Button key={r} size="sm" color={rarity === r ? 'leather' : 'dark'} onClick={() => setRarity(r)}
+                style={rarity === r || r === 'all' ? undefined : { color: RARITY_COLOR[r] }}>{r === 'all' ? 'All' : RARITY_LABEL[r]}</Button>
+            ))}
             <div className="flex-1" />
-            <select value={rarity} onChange={(e) => setRarity(e.target.value)} className="bg-black/40 border-2 border-line text-xs px-1">
-              <option value="all">All Rarities</option>
-              {RARITIES.map((r) => <option key={r} value={r}>{RARITY_LABEL[r]}</option>)}
-            </select>
-            <select value={cls} onChange={(e) => setCls(e.target.value)} className="bg-black/40 border-2 border-line text-xs px-1">
-              <option value="all">All Classes</option>
-              {CLASSES.map((c) => <option key={c} value={c}>{CLASS_INFO[c].label}</option>)}
-            </select>
-            <select value={sort} onChange={(e) => setSort(e.target.value)} className="bg-black/40 border-2 border-line text-xs px-1">
-              <option value="new">Newest</option><option value="rarity">Rarity</option>
+            <span title={armorTab ? 'Armor fits all classes' : 'Filter weapons by class'}>
+              <select value={cls} onChange={(e) => setCls(e.target.value)} disabled={armorTab}
+                className="w-[clamp(100px,8.6vw,180px)] bg-black/50 border-2 border-line px-1 disabled:opacity-40 disabled:cursor-not-allowed">
+                <option value="all">All Classes</option>
+                {CLASSES.map((c) => <option key={c} value={c}>{CLASS_INFO[c].label}</option>)}
+              </select>
+            </span>
+            <select value={sort} onChange={(e) => setSort(e.target.value)} className="w-[clamp(96px,7.6vw,160px)] bg-black/50 border-2 border-line px-1" title="Sort">
+              {SORTS.map(([v, label]) => <option key={v} value={v}>{label}</option>)}
             </select>
           </div>
           <div className="flex-1 overflow-auto scroll-thin">
-            <div className="grid grid-cols-[repeat(auto-fill,minmax(52px,1fr))] gap-1.5 p-1">
+            {/* 96×96 slots, 64 px icons, 16 px gaps on 1920×1080 (UI v5.3 5). */}
+            <div className="grid grid-cols-[repeat(auto-fill,clamp(64px,5vw,96px))] gap-[clamp(10px,0.85vw,16px)] p-1">
               {list.map((it) => (
                 <button key={it.uid} type="button" onClick={() => setUid(it.uid)} title={itemName(it)}
-                  className={`relative aspect-square bg-black/50 border-3 flex items-center justify-center text-2xl hover:brightness-125 ${item?.uid === it.uid ? 'outline-2 outline-white' : ''}`}
+                  className={`relative aspect-square bg-black/50 border-3 flex items-center justify-center text-[clamp(30px,2.6vw,50px)] hover:brightness-125 ${item?.uid === it.uid ? 'outline-2 outline-white' : ''}`}
                   style={{ borderColor: RARITY_COLOR[it.rarity] }}>
                   {itemIcon(it)}
                   {it.plus > 0 && <span className="absolute top-0 right-0.5 font-pixel text-[9px] text-amber-300">+{it.plus}</span>}
@@ -86,7 +110,7 @@ export default function BagWindow({ open }) {
             {!player.items.length && <p className="text-sm text-slate-500 p-3">No items yet — farm Maps 3–5 for weapons and armor (bosses drop more)</p>}
           </div>
         </Panel>
-        <Panel className="w-[320px] shrink-0 p-3 flex flex-col gap-2">
+        <Panel className="w-[clamp(220px,15vw,360px)] shrink-0 p-[clamp(12px,1.1vw,22px)] flex flex-col gap-3">
           {item ? (
             <>
               <div className="text-lg" style={{ color: RARITY_COLOR[item.rarity] }}>{itemIcon(item)} {itemName(item)} {item.plus > 0 && <span className="font-pixel text-amber-300">+{item.plus}</span>}</div>
